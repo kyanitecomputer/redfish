@@ -321,20 +321,19 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 	if !pr.Account.Has(ConfigureUsers) && (patch.RoleId != nil || patch.Enabled != nil || patch.Locked != nil) {
 		return nil, errInsufficient
 	}
-	if patch.RoleId != nil || patch.Enabled != nil || patch.Password != nil {
+	// One change, so that an unlock is not refused as superseded by the
+	// password the same request gave the principal's own account.
+	if patch.RoleId != nil || patch.Enabled != nil || patch.Password != nil || patch.Locked != nil {
 		if patch.Password != nil {
 			defer s.holdOwnSession(name, pr)()
 		}
-		prev, acc, err := s.accounts.change(name, patch.RoleId, patch.Enabled, patch.Password, pr.by())
+		prev, acc, err := s.accounts.change(name, patch.RoleId, patch.Enabled, patch.Password, patch.Locked != nil, pr.by())
 		if err != nil {
 			return nil, err
 		}
 		if patch.Password != nil {
 			s.keepOwnSession(prev, acc, pr)
 		}
-	}
-	if patch.Locked != nil {
-		s.accounts.Unlock(name)
 	}
 	return s.GetManagerAccount(ctx, p)
 }
@@ -406,7 +405,7 @@ func (s *Service) ChangePasswordManagerAccount(ctx context.Context, p server.Par
 		return nil, errSuperseded
 	}
 	defer s.holdOwnSession(name, pr)()
-	prev, acc, err := s.accounts.change(name, nil, nil, params.NewPassword, pr.by())
+	prev, acc, err := s.accounts.change(name, nil, nil, params.NewPassword, false, pr.by())
 	if err != nil {
 		return nil, err
 	}
@@ -415,7 +414,8 @@ func (s *Service) ChangePasswordManagerAccount(ctx context.Context, p server.Par
 }
 
 // serveCreateAccount creates an account from UserName, Password and RoleId,
-// and Enabled if given.
+// and Enabled if given; 409 if the principal's account changed since the
+// request was authenticated, as for PatchManagerAccount.
 func (s *Service) serveCreateAccount(w http.ResponseWriter, r *http.Request, _ server.Params) {
 	var c gen.ManagerAccountCreate
 	if !readBody(w, r, c.UnmarshalJSON) {
@@ -434,7 +434,8 @@ func (s *Service) serveCreateAccount(w http.ResponseWriter, r *http.Request, _ s
 		server.WriteErr(w, server.NotWritable("PasswordChangeRequired"))
 		return
 	}
-	if err := s.accounts.create(*c.UserName, *c.Password, *c.RoleId, c.Enabled == nil || *c.Enabled); err != nil {
+	pr, _ := PrincipalFrom(r.Context())
+	if err := s.accounts.create(*c.UserName, *c.Password, *c.RoleId, c.Enabled == nil || *c.Enabled, pr.by()); err != nil {
 		server.WriteErr(w, err)
 		return
 	}
@@ -442,10 +443,12 @@ func (s *Service) serveCreateAccount(w http.ResponseWriter, r *http.Request, _ s
 	server.WriteCreated(w, AccountsURI+"/"+acc.UserName, s.accountResource(acc))
 }
 
-// serveDeleteAccount deletes an account and ends its sessions.
+// serveDeleteAccount deletes an account and ends its sessions; 409 if the
+// principal's account changed since the request was authenticated.
 func (s *Service) serveDeleteAccount(w http.ResponseWriter, r *http.Request, p server.Params) {
 	name := p.Get("ManagerAccountId")
-	if err := s.accounts.Delete(name); err != nil {
+	pr, _ := PrincipalFrom(r.Context())
+	if err := s.accounts.delete(name, pr.by()); err != nil {
 		server.WriteErr(w, err)
 		return
 	}
