@@ -93,10 +93,16 @@ func (earlyInstaller) Install(context.Context, Image, Request, func(int)) error 
 
 func TestPushInstallReturnsEarly(t *testing.T) {
 	srv := newTestServer(t, earlyInstaller{newFake()})
-	ct, body := pushBody(t, [2]string{"UpdateFile", strings.Repeat("x", 1<<20)})
-	resp := push(t, srv.URL+MultipartPushURI, ct, body)
-	if resp.StatusCode != http.StatusAccepted {
+	file := [2]string{"UpdateFile", strings.Repeat("x", 1<<20)}
+	ct, body := pushBody(t, file)
+	if resp := push(t, srv.URL+MultipartPushURI, ct, body); resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("status %d, want 202", resp.StatusCode)
+	}
+	// UpdateParameters after the image fails the request also when Install
+	// did not read the image.
+	ct, body = pushBody(t, file, [2]string{"UpdateParameters", `{"Stage":true}`})
+	if resp := push(t, srv.URL+MultipartPushURI, ct, body); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("parameters after the image: status %d, want 400", resp.StatusCode)
 	}
 }
 
@@ -111,6 +117,8 @@ func TestPushRejected(t *testing.T) {
 		{"no file", [][2]string{{"UpdateParameters", `{}`}}, "", http.StatusBadRequest},
 		{"bad parameters", [][2]string{{"UpdateParameters", `{`}, {"UpdateFile", "x"}}, "", http.StatusBadRequest},
 		{"too large", [][2]string{{"UpdateFile", strings.Repeat("x", 4096)}}, "", http.StatusRequestEntityTooLarge},
+		{"large parameters", [][2]string{{"UpdateParameters", `{"Targets":[]` + strings.Repeat(" ", maxParamsBytes) + `}`}, {"UpdateFile", "x"}}, "", http.StatusRequestEntityTooLarge},
+		{"parameters after the file", [][2]string{{"UpdateFile", "x"}, {"UpdateParameters", `{"Stage":true}`}}, "", http.StatusBadRequest},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -118,6 +126,9 @@ func TestPushRejected(t *testing.T) {
 			mux := http.NewServeMux()
 			s := New(b, task.New())
 			s.MaxImageSizeBytes = 1024
+			if tt.name == "large parameters" {
+				s.MaxImageSizeBytes = 0
+			}
 			s.Register(mux)
 			srv := httptest.NewServer(mux)
 			defer srv.Close()
