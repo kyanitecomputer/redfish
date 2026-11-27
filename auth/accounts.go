@@ -402,14 +402,26 @@ func (a *Accounts) Unlock(name string) {
 	delete(a.failures, name)
 }
 
+// superseded reports whether by, the account a change was authorized with
+// as it was then, no longer holds: it was deleted, or has another
+// generation or role. A nil by always holds. a.mu must be held.
+func (a *Accounts) superseded(by *Account) bool {
+	if by == nil {
+		return false
+	}
+	cur := a.find(by.UserName)
+	return cur == nil || cur.gen != by.gen || cur.RoleId != by.RoleId
+}
+
 // Create adds an enabled account. The name must be 1 to 32 letters, digits,
 // '.', '_' and '-', starting with a letter or digit, as it is also the Id of
 // the account's resource.
 func (a *Accounts) Create(name, password, role string) error {
-	return a.create(name, password, role, true)
+	return a.create(name, password, role, true, nil)
 }
 
-func (a *Accounts) create(name, password, role string, enabled bool) error {
+// create is Create, failing with errSuperseded as change does.
+func (a *Accounts) create(name, password, role string, enabled bool, by *Account) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
@@ -425,6 +437,9 @@ func (a *Accounts) create(name, password, role string, enabled bool) error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.superseded(by) {
+		return errSuperseded
+	}
 	if a.find(name) != nil {
 		return errExists(name)
 	}
@@ -452,17 +467,18 @@ func (a *Accounts) Update(name string, role *string, enabled *bool) error {
 // Administrator stays one. A new password is hashed in one of the slots that
 // logins use, so Change fails with ErrBusy when too many wait for one.
 func (a *Accounts) Change(name string, role *string, enabled *bool, password *string) error {
-	_, _, err := a.change(name, role, enabled, password, nil)
+	_, _, err := a.change(name, role, enabled, password, false, nil)
 	return err
 }
 
 // change is Change, returning the generation of the account before the
-// change and the account as changed. If by is not nil, it is the account
-// the change was authorized with, as it was then: the change fails with
-// errSuperseded, changing nothing, unless that account still exists with
-// the same generation and role when the change is saved (disabling an
-// account gives it a new generation).
-func (a *Accounts) change(name string, role *string, enabled *bool, password *string, by *Account) (uint64, Account, error) {
+// change and the account as changed; with unlock, it also forgets the failed
+// logins with the name, as Unlock, in the same step. If by is not nil, it
+// is the account the change was authorized with, as it was then: the change
+// fails with errSuperseded, changing nothing, unless that account still
+// exists with the same generation and role when the change is saved
+// (disabling an account gives it a new generation).
+func (a *Accounts) change(name string, role *string, enabled *bool, password *string, unlock bool, by *Account) (uint64, Account, error) {
 	if role != nil && RolePrivileges(*role) == nil {
 		return 0, Account{}, badRole(*role)
 	}
@@ -481,10 +497,8 @@ func (a *Accounts) change(name string, role *string, enabled *bool, password *st
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if by != nil {
-		if cur := a.find(by.UserName); cur == nil || cur.gen != by.gen || cur.RoleId != by.RoleId {
-			return 0, Account{}, errSuperseded
-		}
+	if a.superseded(by) {
+		return 0, Account{}, errSuperseded
 	}
 	i := slices.IndexFunc(a.list, func(acc *account) bool { return acc.UserName == name })
 	if i < 0 {
@@ -519,8 +533,13 @@ func (a *Accounts) change(name string, role *string, enabled *bool, password *st
 			Message:   "The last enabled Administrator account cannot be disabled or given another role.",
 		}
 	}
-	if err := a.commit(list, a.policy); err != nil {
-		return 0, Account{}, err
+	if role != nil || enabled != nil || password != nil {
+		if err := a.commit(list, a.policy); err != nil {
+			return 0, Account{}, err
+		}
+	}
+	if unlock {
+		delete(a.failures, name)
 	}
 	return prev, acc.Account, nil
 }
@@ -528,8 +547,16 @@ func (a *Accounts) change(name string, role *string, enabled *bool, password *st
 // Delete removes the account named name, unless it is the last enabled
 // Administrator.
 func (a *Accounts) Delete(name string) error {
+	return a.delete(name, nil)
+}
+
+// delete is Delete, failing with errSuperseded as change does.
+func (a *Accounts) delete(name string, by *Account) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.superseded(by) {
+		return errSuperseded
+	}
 	i := slices.IndexFunc(a.list, func(acc *account) bool { return acc.UserName == name })
 	if i < 0 {
 		return errNoAccount(name)
