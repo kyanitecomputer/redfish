@@ -178,8 +178,8 @@ func TestJoinItemActivator(t *testing.T) {
 	calls := &[]string{}
 	fw := FirmwareInventoryURI + "/"
 	j := Join(&itemActivator{
-		joinPart: joinPart{name: "rsu", firmware: []string{"p1", "factory"}, calls: calls},
-		can:      []string{fw + "p1"},
+		name: "rsu", firmware: []string{"p1", "factory"}, calls: calls,
+		can: []string{fw + "p1"},
 	})
 	ctx := context.Background()
 	// Without an Inventory first, Joined asks the backends.
@@ -332,7 +332,7 @@ func TestJoinDuplicateIds(t *testing.T) {
 	calls := &[]string{}
 	fw := FirmwareInventoryURI + "/"
 	j := Join(
-		&itemActivator{joinPart: joinPart{name: "first", firmware: []string{"x"}, calls: calls}},
+		&itemActivator{name: "first", firmware: []string{"x"}, calls: calls},
 		&joinPart{name: "second", firmware: []string{"x"}, calls: calls},
 	)
 	ctx := context.Background()

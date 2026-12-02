@@ -66,10 +66,10 @@ Part of the [Kyanite](https://github.com/kyanitecomputer) stack.
 
 ## Development
 
-PATCH and action bodies are parsed with `encoding/json/jsontext`, which currently needs the JSON v2 experiment:
+The module needs Go 1.27 or later: PATCH and action bodies are parsed with `encoding/json/jsontext`,
+which Go 1.26 only provides with `GOEXPERIMENT=jsonv2`.
 
 ```sh
-export GOEXPERIMENT=jsonv2
 go build ./...
 go test ./...
 ```
