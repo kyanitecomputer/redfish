@@ -6,7 +6,7 @@ Implementation status of the Redfish service library. Status values: **done**, *
 
 | Item | Status | Notes |
 |---|---|---|
-| CSDL parsing and type resolution | done | DSP8010 2026.1 |
+| CSDL parsing and type resolution | done | DSP8010 2026.2 |
 | Reflection-free models and marshalers | done | |
 | Opt-in `Register*` per resource | done | |
 | `$metadata` and OData service document | done | Trimmed to generated types |

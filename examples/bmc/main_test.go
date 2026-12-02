@@ -115,7 +115,7 @@ func TestServiceRoot(t *testing.T) {
 		if m["@odata.id"] != "/redfish/v1" {
 			t.Errorf("%s: @odata.id = %v", path, m["@odata.id"])
 		}
-		if m["@odata.type"] != "#ServiceRoot.v1_21_0.ServiceRoot" {
+		if m["@odata.type"] != "#ServiceRoot.v1_22_0.ServiceRoot" {
 			t.Errorf("%s: @odata.type = %v", path, m["@odata.type"])
 		}
 		if m["@odata.context"] != "/redfish/v1/$metadata#ServiceRoot.ServiceRoot" {
