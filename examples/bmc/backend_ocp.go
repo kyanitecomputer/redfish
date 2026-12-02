@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"net/http"
 
 	"src.kyanite.computer/redfish/gen"
 	"src.kyanite.computer/redfish/odata"
@@ -42,7 +43,36 @@ func (b *backend) GetManager(_ context.Context, p server.Params) (*gen.Manager, 
 			ActiveSoftwareImage: odata.Link(update.FirmwareInventoryURI + "/" + bmcFirmwareID),
 			SoftwareImages:      []odata.Link{odata.Link(update.FirmwareInventoryURI + "/" + bmcFirmwareID)},
 		},
+		Actions: &gen.ManagerActions{
+			Reset: &odata.ActionTarget{Target: "/redfish/v1/Managers/bmc/Actions/Manager.Reset"},
+		},
 	}, nil
+}
+
+// ResetManager performs the #Manager.Reset action, which the OCP profile
+// requires with ForceRestart. The example has nothing to restart; a real BMC
+// would answer first and then reboot itself. Without a ResetType it restarts
+// gracefully.
+func (b *backend) ResetManager(_ context.Context, p server.Params, params *gen.ManagerResetParameters) (*server.ActionResult, error) {
+	if p.Get("ManagerId") != "bmc" {
+		return nil, &server.Error{
+			Status:    http.StatusNotFound,
+			MessageID: odata.MsgResourceMissingAtURI,
+			Message:   "The resource at URI '" + p.Path() + "' was not found.",
+		}
+	}
+	if params.ResetType != nil {
+		switch rt := *params.ResetType; rt {
+		case gen.ResourceResetTypeForceRestart, gen.ResourceResetTypeGracefulRestart:
+		default:
+			return nil, &server.Error{
+				Status:    http.StatusBadRequest,
+				MessageID: odata.MsgActionParameterValueFormatError,
+				Message:   "The value " + string(rt) + " for the parameter ResetType in the action Manager.Reset is not supported.",
+			}
+		}
+	}
+	return nil, nil
 }
 
 func (b *backend) PatchManager(ctx context.Context, p server.Params, _ *gen.ManagerPatch) (*gen.Manager, error) {
