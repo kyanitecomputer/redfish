@@ -80,6 +80,12 @@ Regenerate the resource package after changing the target list in `gen/targets.t
 go generate ./gen
 ```
 
+Move the vendored CSDL to another DMTF release, which also regenerates the package:
+
+```sh
+scripts/update-schema.sh 2026.2
+```
+
 Run the example service on `:8080`:
 
 ```sh
