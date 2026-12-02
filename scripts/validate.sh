@@ -22,7 +22,6 @@ SVC=third_party/Redfish-Service-Validator/RedfishServiceValidator.py
 INTEROP=third_party/Redfish-Interop-Validator/RedfishInteropValidator.py
 
 export GOWORK=off
-export GOEXPERIMENT=jsonv2
 
 # Refuse to validate whatever else may be listening on the port.
 if curl -fsS -o /dev/null "${RHOST}/redfish/v1" 2>/dev/null; then
