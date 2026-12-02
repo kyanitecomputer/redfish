@@ -1,0 +1,6 @@
+# DMTF validators run by scripts/validate.sh, installed by
+# scripts/setup-validators.sh. Raise the versions on purpose: a new release
+# may check more, as Interop Validator 3.0 did with action requirements.
+redfish-service-validator==3.1.8
+redfish-interop-validator==3.0.5
+redfish-protocol-validator==1.3.2
