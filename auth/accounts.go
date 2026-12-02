@@ -449,7 +449,7 @@ func (a *Accounts) create(name, password, role string, enabled bool, by *Account
 	if err := checkPassword(a.policy, password); err != nil {
 		return err
 	}
-	acc := &account{Account: Account{UserName: name, RoleID: role, Enabled: enabled, gen: newGen()}, hash: h}
+	acc := &account{UserName: name, RoleID: role, Enabled: enabled, gen: newGen(), hash: h}
 	return a.commit(append(slices.Clone(a.list), acc), a.policy)
 }
 
@@ -1079,7 +1079,7 @@ func parse(data []byte) ([]*account, Policy, error) {
 				return nil, p, bad("unknown setting")
 			}
 		case f[0] == "account" && len(f) == 5:
-			acc := &account{Account: Account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", gen: newGen()}, hash: f[4]}
+			acc := &account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", gen: newGen(), hash: f[4]}
 			_, hashOK := parseHash(acc.hash)
 			switch {
 			case checkName(acc.UserName) != nil:

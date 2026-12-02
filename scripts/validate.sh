@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 #
-# validate.sh boots the example BMC server and runs the DMTF Service Validator
-# and the Interop Validator (OCP Baseline Hardware Management profile) against
-# it. Exits non-zero if either validator reports a failure.
+# validate.sh boots the example BMC server and runs the DMTF Service
+# Validator, the Interop Validator (OCP Baseline Hardware Management profile)
+# and the Protocol Validator against it. Exits non-zero if the Service or
+# Interop Validator reports a failure, or if the Protocol Validator's failures
+# differ from scripts/protocol-baseline.txt.
 #
-# Prerequisites (set up once, see the project notes):
-#   - third_party/Redfish-Service-Validator and Redfish-Interop-Validator cloned
-#   - a venv at third_party/.venv with both validators installed
-#   - profiles/OCPBaselineHardwareManagement.v1_1_1.json present
+# Install the validators and the profile first with
+# scripts/setup-validators.sh. Reports are written under logs/.
 #
 # Usage: scripts/validate.sh
 set -euo pipefail
@@ -16,13 +16,16 @@ cd "$(dirname "$0")/.."
 
 PORT=8080
 RHOST="http://127.0.0.1:${PORT}"
-PY=third_party/.venv/bin/python
+VENV=third_party/.venv/bin
 PROFILE=profiles/OCPBaselineHardwareManagement.v1_1_1.json
-SVC=third_party/Redfish-Service-Validator/RedfishServiceValidator.py
-INTEROP=third_party/Redfish-Interop-Validator/RedfishInteropValidator.py
+BASELINE=scripts/protocol-baseline.txt
 
 export GOWORK=off
-export GOEXPERIMENT=jsonv2
+
+if [ ! -x "${VENV}/rf_protocol_validator" ] || [ ! -f "${PROFILE}" ]; then
+	echo "validators missing; run scripts/setup-validators.sh first" >&2
+	exit 1
+fi
 
 # Refuse to validate whatever else may be listening on the port.
 if curl -fsS -o /dev/null "${RHOST}/redfish/v1" 2>/dev/null; then
@@ -49,17 +52,61 @@ done
 status=0
 
 echo "== Redfish Service Validator =="
-if ! "${PY}" "${SVC}" -r "${RHOST}" -u admin -p admin --authtype Basic \
+if ! "${VENV}/rf_service_validator" -r "${RHOST}" -u admin -p admin --authtype Basic \
 	--schema_directory SchemaFiles --logdir logs; then
 	echo "Service Validator: FAILED"
 	status=1
 fi
 
 echo "== Redfish Interop Validator (OCP Baseline) =="
-if ! "${PY}" "${INTEROP}" -r "${RHOST}" -u admin -p admin --authtype Basic --forceauth \
-	--logdir logs --no_online_profiles "${PROFILE}"; then
+if ! "${VENV}/rf_interop_validator" -r "${RHOST}" -u admin -p admin --authtype Basic \
+	--logdir logs "${PROFILE}"; then
 	echo "Interop Validator: FAILED"
 	status=1
+fi
+
+echo "== Redfish Protocol Validator =="
+mkdir -p logs
+REPORT_DIR=$(mktemp -d "logs/protocol-$(date +%Y%m%d-%H%M%S)-XXXX")
+# It exits with 1 when an assertion fails, which the baseline decides on
+# instead; it writes its reports after all tests, the TSV after the totals in
+# results.json.
+proto=0
+"${VENV}/rf_protocol_validator" -r "${RHOST}" -u admin -p admin \
+	--report-dir "${REPORT_DIR}" --report-type both || proto=$?
+REPORT=$(ls "${REPORT_DIR}"/*.tsv 2>/dev/null | head -1 || true)
+# Columns: Assertion, Method, Status code, URI, Result, Message, ...
+rows=$([ -n "${REPORT}" ] && awk -F'\t' 'NR > 1 { n[$5]++ }
+	END { print n["PASS"] + 0, n["FAIL"] + 0, n["WARN"] + 0, n["NOT_TESTED"] + 0 }' "${REPORT}" || true)
+totals=$("${VENV}/python" -c 'import json, sys
+c = json.load(open(sys.argv[1]))["TestResults"]["Protocol Validations"]
+print(c["pass"], c["fail"], c["warn"], c["skip"])' "${REPORT_DIR}/results.json" 2>/dev/null || true)
+if [ "${proto}" -gt 1 ] || [ -z "${totals}" ] || [ "${rows}" != "${totals}" ]; then
+	echo "Protocol Validator: incomplete run: exit status ${proto}," \
+		"report rows ${rows:-none}, totals ${totals:-none} (pass, fail, warn, not tested)"
+	status=1
+else
+	failed=$(awk -F'\t' 'NR > 1 && $5 == "FAIL" { print $1 }' "${REPORT}" | sort -u)
+	passed=$(awk -F'\t' 'NR > 1 && $5 == "PASS" { print $1 }' "${REPORT}" | sort -u)
+	# An empty baseline is fine: grep then exits with 1.
+	expected=$({ grep -v -e '^#' -e '^[[:space:]]*$' "${BASELINE}" || true; } | sort -u)
+	new=$(comm -23 <(echo "${failed}") <(echo "${expected}") | grep . || true)
+	# A baseline assertion that was tested and never failed.
+	fixed=$(comm -13 <(echo "${failed}") <(echo "${expected}") |
+		comm -12 - <(echo "${passed}") | grep . || true)
+	if [ -n "${new}" ]; then
+		echo "Protocol Validator: FAILED, not in ${BASELINE}:"
+		echo "${new}" | sed 's/^/  /'
+		status=1
+	fi
+	if [ -n "${fixed}" ]; then
+		echo "Protocol Validator: passes now, remove from ${BASELINE}:"
+		echo "${fixed}" | sed 's/^/  /'
+		status=1
+	fi
+	if [ -z "${new}" ] && [ -z "${fixed}" ]; then
+		echo "Protocol Validator: failures match ${BASELINE}"
+	fi
 fi
 
 if [ "${status}" -eq 0 ]; then
