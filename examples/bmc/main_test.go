@@ -321,6 +321,34 @@ func TestComputerSystemReset(t *testing.T) {
 	}
 }
 
+func TestManagerReset(t *testing.T) {
+	srv := newServer(t)
+	m := getJSON(t, srv.URL, "/redfish/v1/Managers/bmc")
+	reset, _ := m["Actions"].(map[string]any)["#Manager.Reset"].(map[string]any)
+	if reset["target"] != "/redfish/v1/Managers/bmc/Actions/Manager.Reset" {
+		t.Errorf("#Manager.Reset target = %v", reset["target"])
+	}
+	for _, tt := range []struct {
+		uri, body string
+		status    int
+	}{
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"ForceRestart"}`, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"GracefulRestart"}`, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", ``, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"ForceOff"}`, http.StatusBadRequest},
+		{"/redfish/v1/Managers/nope", `{"ResetType":"ForceRestart"}`, http.StatusNotFound},
+	} {
+		resp, err := http.Post(srv.URL+tt.uri+"/Actions/Manager.Reset", "application/json", strings.NewReader(tt.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tt.status {
+			t.Errorf("POST %s %s: status %d, want %d", tt.uri, tt.body, resp.StatusCode, tt.status)
+		}
+	}
+}
+
 // TestConcurrentRequests reads and changes the chassis and the system at
 // once, for the race detector.
 func TestConcurrentRequests(t *testing.T) {

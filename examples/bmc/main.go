@@ -59,6 +59,7 @@ func newHandler(b *backend, iterations int) (http.Handler, error) {
 	gen.RegisterResetComputerSystem(mux, b)
 	gen.RegisterManagerCollection(mux, b)
 	gen.RegisterManager(mux, b)
+	gen.RegisterResetManager(mux, b)
 	gen.RegisterManagerNetworkProtocol(mux, b)
 	gen.RegisterThermalSubsystem(mux, b)
 	gen.RegisterPowerSubsystem(mux, b)
