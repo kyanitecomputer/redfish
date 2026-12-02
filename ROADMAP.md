@@ -63,3 +63,11 @@ Implementation status of the Redfish service library. Status values: **done**, *
 | PCIeDevice, PCIeFunction | later | |
 | Storage, Drive | later | |
 | Power and thermal sensors | partial | Subsystems only, empty sensor collections |
+
+## Conformance
+
+| Item | Status | Notes |
+|---|---|---|
+| DMTF Service Validator | done | `scripts/validate.sh`, in CI |
+| DMTF Interop Validator, OCP Baseline Hardware Management v1.1.1 | done | |
+| DMTF Protocol Validator | partial | Failing assertions listed in `scripts/protocol-baseline.txt` |
