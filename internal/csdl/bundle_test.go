@@ -26,7 +26,7 @@ func TestLatestNamespace(t *testing.T) {
 	if !ok {
 		t.Fatal("no versioned ServiceRoot namespace found")
 	}
-	// The bundle ships ServiceRoot v1.21.0; ensure we pick a v1_x and not v1_0_0.
+	// The bundle ships ServiceRoot v1.22.0; ensure we pick a v1_x and not v1_0_0.
 	if ns == "ServiceRoot.v1_0_0" {
 		t.Fatalf("LatestNamespace returned the oldest version: %s", ns)
 	}
