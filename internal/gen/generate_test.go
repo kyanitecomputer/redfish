@@ -2,6 +2,7 @@ package gen
 
 import (
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -32,6 +33,12 @@ func TestRenderTypeChecks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("type-checks the runtime packages from source")
 	}
+	// The source importer reads build.Default, which keeps cgo on whenever a
+	// C compiler is found. Under GOARCH=386 that makes it run cgo for net
+	// and fail without 32-bit libc headers; the pure Go files are enough.
+	cgo := build.Default.CgoEnabled
+	build.Default.CgoEnabled = false
+	t.Cleanup(func() { build.Default.CgoEnabled = cgo })
 	fset := token.NewFileSet()
 	imp := importer.ForCompiler(fset, "source", nil)
 	for _, target := range []string{
