@@ -93,7 +93,7 @@ func TestPublic(t *testing.T) {
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "admin", ""); w.Code != http.StatusOK {
 		t.Errorf("GET with Basic: status %d", w.Code)
 	}
-	r := httptest.NewRequest("GET", "/redfish/v1/Chassis", nil)
+	r := httptest.NewRequest(http.MethodGet, "/redfish/v1/Chassis", nil)
 	r.SetBasicAuth("admin", "wrong password!")
 	w = httptest.NewRecorder()
 	ts.h.ServeHTTP(w, r)
@@ -329,7 +329,7 @@ func TestClientCertificate(t *testing.T) {
 		{"not verified", tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}}, "/redfish/v1/UpdateService/upload", 401},
 		{"unknown account", tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{Subject: pkix.Name{CommonName: "nobody"}}}}}, "/redfish/v1/UpdateService/upload", 401},
 	} {
-		r := httptest.NewRequest("POST", tt.path, strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader("{}"))
 		r.TLS = &tt.state
 		w := httptest.NewRecorder()
 		ts.h.ServeHTTP(w, r)
@@ -430,7 +430,7 @@ func TestDisabledCertificate(t *testing.T) {
 	ts := newTestService(t)
 	off := false
 	must(t, ts.s.accounts.Update("op", nil, &off))
-	r := httptest.NewRequest("GET", "/redfish/v1/Chassis", nil)
+	r := httptest.NewRequest(http.MethodGet, "/redfish/v1/Chassis", nil)
 	r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{Subject: pkix.Name{CommonName: "op"}}}}}
 	w := httptest.NewRecorder()
 	ts.h.ServeHTTP(w, r)
@@ -465,7 +465,7 @@ func TestRemoteAccountService(t *testing.T) {
 // credentials it keeps.
 func TestCrossOrigin(t *testing.T) {
 	ts := newTestService(t)
-	r := httptest.NewRequest("POST", "/redfish/v1/UpdateService/upload", strings.NewReader("{}"))
+	r := httptest.NewRequest(http.MethodPost, "/redfish/v1/UpdateService/upload", strings.NewReader("{}"))
 	r.SetBasicAuth("admin", pw)
 	r.Header.Set("Sec-Fetch-Site", "cross-site")
 	r.Header.Set("Origin", "https://evil.example")
@@ -488,7 +488,7 @@ func TestPathsOverHTTP(t *testing.T) {
 		"/redfish/v1/%2e%2e/v1/Chassis", "/redfish/v1/odata/../AccountService/Accounts", "/redfish/v1/Chassis/",
 		"/redfish/v1/SessionService/Sessions/../../AccountService/Accounts", "/REDFISH/v1/Chassis", "/redfish/v1/%43hassis",
 	} {
-		req, _ := http.NewRequest("GET", srv.URL+p, nil)
+		req, _ := http.NewRequest(http.MethodGet, srv.URL+p, nil)
 		req.URL.Opaque = p // send the path as written
 		resp, err := client.Do(req)
 		if err != nil {
@@ -542,7 +542,7 @@ func TestCrossOriginAllowed(t *testing.T) {
 	mux.HandleFunc("POST /redfish/v1/UpdateService/upload", func(w http.ResponseWriter, r *http.Request) {})
 	h := ts.s.Handler(mux)
 	for origin, want := range map[string]int{"https://ui.example": 200, "https://evil.example": 403} {
-		r := httptest.NewRequest("POST", "/redfish/v1/UpdateService/upload", strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, "/redfish/v1/UpdateService/upload", strings.NewReader("{}"))
 		r.SetBasicAuth("admin", pw)
 		r.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
@@ -810,7 +810,7 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 	must(t, ts.s.accounts.SetPassword("op", reset))
 	mux := http.NewServeMux()
 	ts.s.Register(mux)
-	r := httptest.NewRequest("POST", AccountsURI+"/op/Actions/ManagerAccount.ChangePassword",
+	r := httptest.NewRequest(http.MethodPost, AccountsURI+"/op/Actions/ManagerAccount.ChangePassword",
 		strings.NewReader(`{"NewPassword":"a new long password","SessionAccountPassword":"`+reset+`"}`))
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, Principal{Account: acc}))
 	w := httptest.NewRecorder()

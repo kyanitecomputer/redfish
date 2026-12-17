@@ -70,7 +70,7 @@ func TestAccountsAuthenticate(t *testing.T) {
 	for _, tt := range []struct{ name, password string }{
 		{"admin", "wrong password!"}, {"nobody", pw}, {"Admin", pw},
 	} {
-		if _, err := a.Authenticate(tt.name, tt.password); err != errLogin {
+		if _, err := a.Authenticate(tt.name, tt.password); !errors.Is(err, errLogin) {
 			t.Errorf("Authenticate(%q, %q) = %v, want errLogin", tt.name, tt.password, err)
 		}
 	}
@@ -351,7 +351,7 @@ func TestBusy(t *testing.T) {
 	for range verifySlots {
 		a.slots <- struct{}{}
 	}
-	if _, err := a.Authenticate("admin", pw); err != ErrBusy {
+	if _, err := a.Authenticate("admin", pw); !errors.Is(err, ErrBusy) {
 		t.Errorf("err = %v, want ErrBusy", err)
 	}
 	if a.failures["admin"] != nil {
@@ -426,7 +426,7 @@ func TestSlots(t *testing.T) {
 	}
 	a.waiting.Store(maxWaiting)
 	start := time.Now()
-	if _, err := a.Authenticate("user0", "not the password"); err != ErrBusy || time.Since(start) > time.Second {
+	if _, err := a.Authenticate("user0", "not the password"); !errors.Is(err, ErrBusy) || time.Since(start) > time.Second {
 		t.Errorf("login beyond maxWaiting: %v after %v", err, time.Since(start))
 	}
 }
@@ -1215,7 +1215,7 @@ func TestChangeByDemotedAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled := false
-	if _, _, err := a.change("op", nil, &enabled, nil, false, &by); err != errSuperseded {
+	if _, _, err := a.change("op", nil, &enabled, nil, false, &by); !errors.Is(err, errSuperseded) {
 		t.Errorf("change by a demoted administrator: %v, want errSuperseded", err)
 	}
 	if acc, _ := a.Get("op"); !acc.Enabled {
