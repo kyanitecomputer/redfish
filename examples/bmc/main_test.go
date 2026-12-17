@@ -71,7 +71,7 @@ func TestAuthentication(t *testing.T) {
 	if resp.StatusCode != http.StatusCreated || token == "" {
 		t.Fatalf("login: status %d", resp.StatusCode)
 	}
-	req, _ := http.NewRequest("GET", srv.URL+"/redfish/v1/Chassis", nil)
+	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/redfish/v1/Chassis", nil)
 	req.Header.Set("X-Auth-Token", token)
 	if resp, err := http.DefaultClient.Do(req); err != nil || resp.StatusCode != http.StatusOK {
 		t.Errorf("GET with the session: %v, %v", resp, err)

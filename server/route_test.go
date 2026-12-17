@@ -33,7 +33,7 @@ func TestHandle(t *testing.T) {
 		t.Run(tt.path, func(t *testing.T) {
 			got = Params{}
 			rec := httptest.NewRecorder()
-			mux.ServeHTTP(rec, httptest.NewRequest("GET", tt.path, nil))
+			mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
 			if rec.Code != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}

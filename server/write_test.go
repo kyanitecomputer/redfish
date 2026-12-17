@@ -107,7 +107,9 @@ func TestReadBody(t *testing.T) {
 		}
 	}
 	r := httptest.NewRequest(http.MethodPatch, "/", iotest.ErrReader(os.ErrDeadlineExceeded))
-	if _, err := ReadBody(r); err == nil || err.(*Error).Status != http.StatusRequestTimeout {
+	_, err := ReadBody(r)
+	var httpErr *Error
+	if !errors.As(err, &httpErr) || httpErr.Status != http.StatusRequestTimeout {
 		t.Errorf("timed out body: %v, want 408", err)
 	}
 }
