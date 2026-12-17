@@ -146,7 +146,9 @@ func public(r *http.Request) bool {
 // authenticate finds the account of r: by its session token, by HTTP Basic
 // authentication, or by its verified TLS client certificate, in that order.
 // A request that carries a token or Basic credentials is not authenticated
-// otherwise when they fail.
+// otherwise when they fail. A session that does not match its account is
+// refused but left to expire, not ended: the session that changed its own
+// password moves to the new generation only just after the change.
 func (s *Service) authenticate(r *http.Request) (Principal, error) {
 	now := s.now()
 	policy := s.accounts.Policy()
@@ -155,13 +157,9 @@ func (s *Service) authenticate(r *http.Request) (Principal, error) {
 		if !ok {
 			return Principal{}, errLogin
 		}
-		// A session ends with the account, its password and its being
-		// enabled; a lockout only stops logins with the password, as
-		// failed logins of someone else must not end the account's
-		// sessions, nor stop its certificate.
-		// A session that does not match is refused but left to expire, not
-		// ended: the session that changed its own password is moved to
-		// the new generation only just after the change.
+		// A session ends with its account, password and enabled state, not with
+		// a lockout: failed logins of someone else must not end it or stop its
+		// certificate.
 		acc, ok := s.accounts.Get(sess.user)
 		if !ok || !acc.Enabled || acc.gen != sess.gen {
 			return Principal{}, errLogin

@@ -706,20 +706,18 @@ func (a *Accounts) Authenticate(name, password string) (Account, error) {
 	case acc == nil || !ok || n > a.policy.MaxPasswordLength:
 		return Account{}, errLogin
 	case cur == nil || cur.gen != acc.gen:
-		// The account got another password, or was disabled or
-		// replaced, while the password was hashed: not a failure of
-		// the client. A new hash of the same password by a concurrent
-		// login keeps the generation.
+		// The account changed while the password was hashed: not the client's
+		// failure. A concurrent login that rehashes the same password keeps
+		// the generation.
 		a.undo(name, res)
 		return Account{}, errLogin
 	case !cur.Enabled:
 		return Account{}, errLogin
 	}
 	a.clearWindow(name, res)
-	// Same password, same generation: sessions stay. A database that
-	// cannot be saved is tried again only rehashCooldown after the failed
-	// save, not with every login: a login that hashed before the failure
-	// does not save either.
+	// Same password, same generation: sessions stay. After a failed save the
+	// rehash is retried only rehashCooldown later, and not by a login that
+	// hashed before the failure.
 	if rehash != "" && cur.hash == h && a.now().UnixNano() >= a.rehashAfter.Load() {
 		i := slices.Index(a.list, cur)
 		up := *cur

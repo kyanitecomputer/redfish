@@ -7,6 +7,7 @@ package gen
 // Kind classifies how a field is mapped to Go and emitted as JSON.
 type Kind int
 
+// The kinds of Field, named after the Go type each maps to.
 const (
 	KindString      Kind = iota // Go string
 	KindBool                    // Go bool / *bool

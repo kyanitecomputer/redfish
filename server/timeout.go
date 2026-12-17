@@ -36,10 +36,9 @@ func BodyIdleTimeout(h http.Handler, d time.Duration) http.Handler {
 			h.ServeHTTP(w, r)
 			return
 		}
-		// Wrap the body of a copy: net/http looks at the body of its own
-		// request, for example to reject an "Expect: 100-continue" request
-		// that the handler answers without reading the body. It also removes
-		// the files of a parsed multipart form only for its own request.
+		// Wrap the body of a copy: net/http inspects the body of its own request
+		// ("Expect: 100-continue" handling) and removes the files of a parsed
+		// multipart form only for that request.
 		rc := r.WithContext(r.Context())
 		body := &idleBody{
 			ReadCloser: r.Body,
