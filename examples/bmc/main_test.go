@@ -227,7 +227,7 @@ func TestPatchChassis(t *testing.T) {
 		t.Fatalf("PATCH status = %d, want 200", resp.StatusCode)
 	}
 	var m map[string]any
-	json.NewDecoder(resp.Body).Decode(&m)
+	_ = json.NewDecoder(resp.Body).Decode(&m)
 	if m["AssetTag"] != "rack-7" {
 		t.Errorf("AssetTag = %v, want rack-7", m["AssetTag"])
 	}
@@ -404,9 +404,9 @@ func TestPushUpdate(t *testing.T) {
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	params, _ := mw.CreateFormField("UpdateParameters")
-	params.Write([]byte(`{"Targets":["/redfish/v1/UpdateService/FirmwareInventory/bmc"]}`))
+	_, _ = params.Write([]byte(`{"Targets":["/redfish/v1/UpdateService/FirmwareInventory/bmc"]}`))
 	file, _ := mw.CreateFormFile("UpdateFile", "bmc.bin")
-	file.Write([]byte("image"))
+	_, _ = file.Write([]byte("image"))
 	mw.Close()
 
 	resp, err := http.Post(srv.URL+pushURI, mw.FormDataContentType(), &body)
