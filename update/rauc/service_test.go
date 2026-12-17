@@ -21,9 +21,9 @@ func pushBundle(t *testing.T, srv *httptest.Server, params string) map[string]an
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
 	p, _ := mw.CreateFormField("UpdateParameters")
-	p.Write([]byte(params))
+	_, _ = p.Write([]byte(params))
 	file, _ := mw.CreateFormFile("UpdateFile", "bundle.raucb")
-	file.Write([]byte("bundle-bytes"))
+	_, _ = file.Write([]byte("bundle-bytes"))
 	mw.Close()
 
 	resp, err := http.Post(srv.URL+update.MultipartPushURI, mw.FormDataContentType(), &body)
@@ -31,7 +31,7 @@ func pushBundle(t *testing.T, srv *httptest.Server, params string) map[string]an
 		t.Fatal(err)
 	}
 	var tk map[string]any
-	json.NewDecoder(resp.Body).Decode(&tk)
+	_ = json.NewDecoder(resp.Body).Decode(&tk)
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusAccepted {
 		t.Fatalf("push: status %d, body %v", resp.StatusCode, tk)
@@ -45,7 +45,7 @@ func pushBundle(t *testing.T, srv *httptest.Server, params string) map[string]an
 			t.Fatal(err)
 		}
 		tk = nil
-		json.NewDecoder(r.Body).Decode(&tk)
+		_ = json.NewDecoder(r.Body).Decode(&tk)
 		r.Body.Close()
 		if tk["TaskState"] != "Running" {
 			return tk
@@ -86,7 +86,7 @@ func TestServicePush(t *testing.T) {
 		t.Fatal(err)
 	}
 	var item map[string]any
-	json.NewDecoder(resp.Body).Decode(&item)
+	_ = json.NewDecoder(resp.Body).Decode(&item)
 	resp.Body.Close()
 	if item["Version"] != "v1.4.0" {
 		t.Errorf("slot_a = %v", item)

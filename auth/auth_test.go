@@ -408,19 +408,19 @@ func TestSessionsEndWithTheAccount(t *testing.T) {
 	if w, _ := ts.do("DELETE", AccountsURI+"/op", "admin", ""); w.Code != http.StatusNoContent {
 		t.Fatalf("delete: status %d", w.Code)
 	}
-	ts.s.accounts.Create("op", pw, Administrator)
+	must(t, ts.s.accounts.Create("op", pw, Administrator))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session of a deleted account that was created again: status %d", w.Code)
 	}
 	token, _ = ts.login("viewer", pw)
-	ts.s.accounts.SetPassword("viewer", "set through the API")
+	must(t, ts.s.accounts.SetPassword("viewer", "set through the API"))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session after a password change through the API: status %d", w.Code)
 	}
 	// A role change keeps the session, with the new role.
 	token, _ = ts.login("op", pw)
 	ro := ReadOnly
-	ts.s.accounts.Update("op", &ro, nil)
+	must(t, ts.s.accounts.Update("op", &ro, nil))
 	if w, _ := ts.do("POST", "/redfish/v1/UpdateService/upload", "token:"+token, "{}"); w.Code != http.StatusForbidden {
 		t.Errorf("session after a demotion: status %d, want 403", w.Code)
 	}
@@ -429,7 +429,7 @@ func TestSessionsEndWithTheAccount(t *testing.T) {
 func TestDisabledCertificate(t *testing.T) {
 	ts := newTestService(t)
 	off := false
-	ts.s.accounts.Update("op", nil, &off)
+	must(t, ts.s.accounts.Update("op", nil, &off))
 	r := httptest.NewRequest("GET", "/redfish/v1/Chassis", nil)
 	r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{Subject: pkix.Name{CommonName: "op"}}}}}
 	w := httptest.NewRecorder()
@@ -525,8 +525,8 @@ func TestDisableEndsSessions(t *testing.T) {
 	ts := newTestService(t)
 	token, _ := ts.login("op", pw)
 	off, on := false, true
-	ts.s.accounts.Update("op", nil, &off)
-	ts.s.accounts.Update("op", nil, &on)
+	must(t, ts.s.accounts.Update("op", nil, &off))
+	must(t, ts.s.accounts.Update("op", nil, &on))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session after disable and enable: status %d", w.Code)
 	}
@@ -536,7 +536,7 @@ func TestDisableEndsSessions(t *testing.T) {
 func TestCrossOriginAllowed(t *testing.T) {
 	ts := newTestService(t)
 	ts.s.CrossOrigin = http.NewCrossOriginProtection()
-	ts.s.CrossOrigin.AddTrustedOrigin("https://ui.example")
+	must(t, ts.s.CrossOrigin.AddTrustedOrigin("https://ui.example"))
 	mux := http.NewServeMux()
 	ts.s.Register(mux)
 	mux.HandleFunc("POST /redfish/v1/UpdateService/upload", func(w http.ResponseWriter, r *http.Request) {})
@@ -584,7 +584,7 @@ func TestRevokedSessionStaysRevoked(t *testing.T) {
 	ts := newTestService(t)
 	token, id := ts.login("op", pw)
 	authenticated, _ := ts.s.accounts.Get("op")
-	ts.s.accounts.SetPassword("op", "reset by an administrator") // revokes the session
+	must(t, ts.s.accounts.SetPassword("op", "reset by an administrator")) // revokes the session
 	newPW := "a new long password"
 	prev, acc, err := ts.s.accounts.change("op", nil, nil, &newPW, false, nil)
 	if err != nil {
@@ -601,15 +601,15 @@ func TestRevokedSessionStaysRevoked(t *testing.T) {
 func TestStaleSessionsFreeRoom(t *testing.T) {
 	ts := newTestService(t)
 	ts.s.MaxSessions = 4 // one per account
-	ts.s.accounts.Create("u4", pw, ReadOnly)
-	ts.s.accounts.Create("u5", pw, ReadOnly)
+	must(t, ts.s.accounts.Create("u4", pw, ReadOnly))
+	must(t, ts.s.accounts.Create("u5", pw, ReadOnly))
 	for _, u := range []string{"admin", "op", "viewer", "u4"} {
 		ts.login(u, pw)
 	}
 	if w, _ := ts.do("POST", SessionsURI, "", `{"UserName":"u5","Password":"`+pw+`"}`); w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fifth session: status %d, want 503", w.Code)
 	}
-	ts.s.accounts.SetPassword("viewer", "another long password")
+	must(t, ts.s.accounts.SetPassword("viewer", "another long password"))
 	ts.login("u5", pw)
 }
 
@@ -627,8 +627,8 @@ func TestPolicyPatchesDoNotUndoEachOther(t *testing.T) {
 		var timeout int
 		var basic string
 		for line := range strings.SplitSeq(string(data), "\n") {
-			fmt.Sscanf(line, "policy SessionTimeout %d", &timeout)
-			fmt.Sscanf(line, "policy HTTPBasicAuth %s", &basic)
+			_, _ = fmt.Sscanf(line, "policy SessionTimeout %d", &timeout)
+			_, _ = fmt.Sscanf(line, "policy HTTPBasicAuth %s", &basic)
 		}
 		if timeout < lastTimeout || unadvertised && basic != "Unadvertised" {
 			bad = append(bad, fmt.Sprintf("timeout %d after %d, basic %s", timeout, lastTimeout, basic))
@@ -638,7 +638,7 @@ func TestPolicyPatchesDoNotUndoEachOther(t *testing.T) {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for i := range 2000 {
-			ts.s.PatchSessionService(context.Background(), &gen.SessionServicePatch{SessionTimeout: new(int64(2000 + i))})
+			_, _ = ts.s.PatchSessionService(context.Background(), &gen.SessionServicePatch{SessionTimeout: new(int64(2000 + i))})
 		}
 	})
 	wg.Go(func() {
@@ -653,7 +653,7 @@ func TestPolicyPatchesDoNotUndoEachOther(t *testing.T) {
 			if basic != "" {
 				patch.HTTPBasicAuth = &basic
 			}
-			ts.s.PatchAccountService(context.Background(), server.Params{URI: AccountServiceURI}, patch)
+			_, _ = ts.s.PatchAccountService(context.Background(), server.Params{URI: AccountServiceURI}, patch)
 		}
 	})
 	wg.Wait()
@@ -715,8 +715,8 @@ func TestBusyChangePasswordAction(t *testing.T) {
 func TestOwnPasswordChangeKeepsSession(t *testing.T) {
 	ts := newTestService(t)
 	ts.s.MaxSessions = 4
-	ts.s.accounts.Create("u4", pw, ReadOnly)
-	ts.s.accounts.Create("u5", pw, ReadOnly)
+	must(t, ts.s.accounts.Create("u4", pw, ReadOnly))
+	must(t, ts.s.accounts.Create("u5", pw, ReadOnly))
 	token, _ := ts.login("op", pw)
 	for _, u := range []string{"admin", "viewer", "u4"} {
 		ts.login(u, pw)
@@ -783,7 +783,7 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 		{"PATCH", AccountsURI + "/op", `{"Password":"a new long password"}`},
 		{"POST", AccountsURI + "/op/Actions/ManagerAccount.ChangePassword", `{"NewPassword":"a new long password","SessionAccountPassword":"` + pw + `"}`},
 	} {
-		ts.s.accounts.SetPassword("op", pw)
+		must(t, ts.s.accounts.SetPassword("op", pw))
 		token, _ := ts.login("op", pw)
 		// Not a PATCH of the account: PATCHes of accounts run one at a
 		// time.
@@ -805,9 +805,9 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 	}
 
 	// A session authenticated before the reset proves the new password.
-	ts.s.accounts.SetPassword("op", pw)
+	must(t, ts.s.accounts.SetPassword("op", pw))
 	acc, _ := ts.s.accounts.Get("op")
-	ts.s.accounts.SetPassword("op", reset)
+	must(t, ts.s.accounts.SetPassword("op", reset))
 	mux := http.NewServeMux()
 	ts.s.Register(mux)
 	r := httptest.NewRequest("POST", AccountsURI+"/op/Actions/ManagerAccount.ChangePassword",

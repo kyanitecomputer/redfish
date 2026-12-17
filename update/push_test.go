@@ -29,7 +29,7 @@ func pushBody(t *testing.T, parts ...[2]string) (string, *bytes.Buffer) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.Write([]byte(p[1]))
+		_, _ = w.Write([]byte(p[1]))
 	}
 	mw.Close()
 	return mw.FormDataContentType(), &buf

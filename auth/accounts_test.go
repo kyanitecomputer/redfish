@@ -111,14 +111,14 @@ func TestAccountsLockout(t *testing.T) {
 	}
 	// Failures further apart than LockoutCounterResetAfter do not add up.
 	for range 4 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 		c.advance(40 * time.Second)
 	}
 	if a.Locked("admin") {
 		t.Fatal("locked by failures spread out")
 	}
 	for range 3 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	if !a.Locked("admin") {
 		t.Fatal("not locked after 3 failures")
@@ -131,7 +131,7 @@ func TestAccountsLockout(t *testing.T) {
 		t.Errorf("after the lockout: %v", err)
 	}
 	for range 3 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	a.Unlock("admin")
 	if _, err := a.Authenticate("admin", pw); err != nil {
@@ -231,7 +231,7 @@ func TestAccountsBadDatabase(t *testing.T) {
 		"something else\n",
 	} {
 		m := &Memory{}
-		m.Save([]byte(data))
+		must(t, m.Save([]byte(data)))
 		if _, err := NewAccounts(m); err == nil {
 			t.Errorf("NewAccounts accepted %q", data)
 		}
@@ -272,8 +272,8 @@ func TestVerify(t *testing.T) {
 // lets in only its own account.
 func TestRememberedPasswordIsPerAccount(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("alice", pw, Administrator)
-	a.Create("carol", "carol's own password", ReadOnly)
+	must(t, a.Create("alice", pw, Administrator))
+	must(t, a.Create("carol", "carol's own password", ReadOnly))
 	if _, err := a.Authenticate("alice", pw); err != nil {
 		t.Fatal(err)
 	}
@@ -289,23 +289,23 @@ func TestLockoutCounterResets(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
 	p := a.Policy()
 	p.LockoutThreshold, p.LockoutDuration, p.LockoutCounterResetAfter = 3, time.Minute, 30*time.Second
-	a.SetPolicy(p)
-	a.Create("admin", pw, Administrator)
-	a.Authenticate("admin", "wrong password!")
-	a.Authenticate("admin", "wrong password!")
+	must(t, a.SetPolicy(p))
+	must(t, a.Create("admin", pw, Administrator))
+	_, _ = a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
 	c.advance(31 * time.Second)
-	a.Authenticate("admin", "wrong password!")
-	a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
 	if a.Locked("admin") {
 		t.Fatal("locked by 2+2 failures 31 s apart")
 	}
-	a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
 	if !a.Locked("admin") {
 		t.Fatal("not locked by 3 failures within 30 s")
 	}
 	c.advance(50 * time.Second)
 	for range 10 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	c.advance(11 * time.Second)
 	if _, err := a.Authenticate("admin", pw); err != nil {
@@ -318,7 +318,7 @@ func TestLockoutCounterResets(t *testing.T) {
 func TestLockoutUnknownNames(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
 	for range DefaultPolicy.LockoutThreshold {
-		a.Authenticate("ghost", pw)
+		_, _ = a.Authenticate("ghost", pw)
 	}
 	if !a.Locked("ghost") {
 		t.Error("an unknown name is not locked")
@@ -330,10 +330,10 @@ func TestLockoutUnknownNames(t *testing.T) {
 func TestConcurrentGuesses(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
 	a.Iterations = 50000 // slow enough for the guesses to overlap
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	var wg sync.WaitGroup
 	for range 100 {
-		wg.Go(func() { a.Authenticate("admin", "wrong password!") })
+		wg.Go(func() { _, _ = a.Authenticate("admin", "wrong password!") })
 	}
 	wg.Wait()
 	if n := a.probe.hashed.Load(); n > int64(DefaultPolicy.LockoutThreshold) {
@@ -346,7 +346,7 @@ func TestConcurrentGuesses(t *testing.T) {
 
 func TestBusy(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	a.verifyWait = 10 * time.Millisecond
 	for range verifySlots {
 		a.slots <- struct{}{}
@@ -363,7 +363,7 @@ func TestBusy(t *testing.T) {
 // hashing it.
 func TestLongPassword(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	before := a.probe.hashed.Load()
 	if _, err := a.Authenticate("admin", strings.Repeat("x", 1<<20)); err == nil {
 		t.Fatal("a 1 MiB password logged in")
@@ -375,8 +375,8 @@ func TestLongPassword(t *testing.T) {
 
 func TestChangeIsAtomic(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
-	a.Create("op", pw, Operator)
+	must(t, a.Create("admin", pw, Administrator))
+	must(t, a.Create("op", pw, Operator))
 	role, short := ReadOnly, "short"
 	if err := a.Change("op", &role, nil, &short); err == nil {
 		t.Fatal("a too short password was accepted")
@@ -406,7 +406,7 @@ func TestSlots(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
 	a.Iterations = 50000
 	for i := range 6 {
-		a.Create(fmt.Sprintf("user%d", i), pw, ReadOnly)
+		must(t, a.Create(fmt.Sprintf("user%d", i), pw, ReadOnly))
 	}
 	var wg sync.WaitGroup
 	for i := range 6 {
@@ -435,15 +435,15 @@ func TestSlots(t *testing.T) {
 // before it.
 func TestSuccessResetsFailures(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	for range DefaultPolicy.LockoutThreshold - 1 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	if _, err := a.Authenticate("admin", pw); err != nil {
 		t.Fatal(err)
 	}
 	for range DefaultPolicy.LockoutThreshold - 1 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	if a.Locked("admin") {
 		t.Error("failures before a successful login were kept")
@@ -457,15 +457,15 @@ func TestFailuresOfAccountsAlwaysCount(t *testing.T) {
 	a.maxFailures = 20
 	p := a.Policy()
 	p.LockoutThreshold, p.LockoutDuration = 1, 24*time.Hour
-	a.SetPolicy(p)
-	a.Create("admin", pw, Administrator)
+	must(t, a.SetPolicy(p))
+	must(t, a.Create("admin", pw, Administrator))
 	for i := range 30 {
-		a.Authenticate(fmt.Sprintf("junk%d", i), pw)
+		_, _ = a.Authenticate(fmt.Sprintf("junk%d", i), pw)
 	}
 	if n := len(a.failures); n > a.maxFailures {
 		t.Errorf("%d names counted, want at most %d", n, a.maxFailures)
 	}
-	a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
 	if !a.Locked("admin") {
 		t.Error("an account was not locked while the failures of unknown names were full")
 	}
@@ -495,10 +495,10 @@ func TestPolicyAndPasswordRules(t *testing.T) {
 func TestUnknownNameTiming(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
 	a.Iterations = 200000
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	time1 := func(name string) time.Duration {
 		start := time.Now()
-		a.Authenticate(name, "wrong password!")
+		_, _ = a.Authenticate(name, "wrong password!")
 		return time.Since(start)
 	}
 	time1("admin")
@@ -559,9 +559,9 @@ func TestPolicyRoundTrip(t *testing.T) {
 
 func TestLockoutOffUnlocks(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	for range DefaultPolicy.LockoutThreshold {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 	}
 	if !a.Locked("admin") {
 		t.Fatal("not locked")
@@ -602,7 +602,7 @@ func fillSlots(a *Accounts) func() {
 // new password waits to be hashed: it is refused.
 func TestPolicyCheckedAfterHashing(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	short := "fifteen chars!!"
 	for _, op := range []struct {
 		name string
@@ -611,7 +611,7 @@ func TestPolicyCheckedAfterHashing(t *testing.T) {
 		{"Create", func() error { return a.Create("op", short, Operator) }},
 		{"SetPassword", func() error { return a.SetPassword("admin", short) }},
 	} {
-		a.SetPolicy(DefaultPolicy)
+		must(t, a.SetPolicy(DefaultPolicy))
 		release := fillSlots(a)
 		errc := make(chan error)
 		go func() { errc <- op.fn() }()
@@ -633,10 +633,10 @@ func TestPolicyCheckedAfterHashing(t *testing.T) {
 func TestDeleteFailsKeepsLockout(t *testing.T) {
 	st := &toggleStorage{}
 	a, _ := newAccounts(t, st)
-	a.Create("admin", pw, Administrator)
-	a.Create("op", pw, Operator)
+	must(t, a.Create("admin", pw, Administrator))
+	must(t, a.Create("op", pw, Operator))
 	for range DefaultPolicy.LockoutThreshold {
-		a.Authenticate("op", "wrong password!")
+		_, _ = a.Authenticate("op", "wrong password!")
 	}
 	st.fail = true
 	if err := a.Delete("op"); err == nil {
@@ -652,15 +652,15 @@ func TestDeleteFailsKeepsLockout(t *testing.T) {
 // HTTP Basic does not give others unlimited guesses.
 func TestRememberedPasswordKeepsFailures(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
-	a.Authenticate("admin", pw)
+	must(t, a.Create("admin", pw, Administrator))
+	_, _ = a.Authenticate("admin", pw)
 	for range DefaultPolicy.LockoutThreshold - 1 {
-		a.Authenticate("admin", "wrong password!")
+		_, _ = a.Authenticate("admin", "wrong password!")
 		if _, err := a.Authenticate("admin", pw); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a.Authenticate("admin", "wrong password!")
+	_, _ = a.Authenticate("admin", "wrong password!")
 	if !a.Locked("admin") {
 		t.Error("remembered logins in between reset the failures")
 	}
@@ -670,12 +670,12 @@ func TestRememberedPasswordKeepsFailures(t *testing.T) {
 // slot: the lockout lasts from when the login was counted.
 func TestLockoutFromReservationTime(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
-	a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 1,
-		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour})
-	a.Create("admin", pw, Administrator)
+	must(t, a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 1,
+		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}))
+	must(t, a.Create("admin", pw, Administrator))
 	release := fillSlots(a)
 	done := make(chan struct{})
-	go func() { a.Authenticate("admin", "wrong password!"); close(done) }()
+	go func() { _, _ = a.Authenticate("admin", "wrong password!"); close(done) }()
 	waitFor(t, a, 1)
 	c.advance(4 * time.Second)
 	release()
@@ -689,8 +689,8 @@ func TestLockoutFromReservationTime(t *testing.T) {
 // TestReservations takes back failures in the window they were counted in.
 func TestReservations(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
-	a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
-		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour})
+	must(t, a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
+		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}))
 	now := c.now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -748,8 +748,8 @@ func TestReservations(t *testing.T) {
 // before the count was reset does not lift a lock reached by later failures.
 func TestLockFromAnEarlierWindowStands(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
-	a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
-		LockoutDuration: time.Minute, LockoutCounterResetAfter: 10 * time.Second, BasicAuth: BasicEnabled, SessionTimeout: time.Hour})
+	must(t, a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
+		LockoutDuration: time.Minute, LockoutCounterResetAfter: 10 * time.Second, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}))
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	old := a.countFailure("x", c.now())
@@ -768,10 +768,10 @@ func TestLockFromAnEarlierWindowStands(t *testing.T) {
 // one failure does not lock it.
 func TestUndoOrderAfterDisable(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
-		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour})
-	a.Create("admin", pw, Administrator)
-	a.Create("op", pw, Operator)
+	must(t, a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 2,
+		LockoutDuration: time.Minute, LockoutCounterResetAfter: time.Minute, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}))
+	must(t, a.Create("admin", pw, Administrator))
+	must(t, a.Create("op", pw, Operator))
 	var arrived sync.WaitGroup
 	arrived.Add(2)
 	gate := make(chan struct{})
@@ -795,7 +795,7 @@ func TestUndoOrderAfterDisable(t *testing.T) {
 	if err := a.Change("op", nil, &on, nil); err != nil {
 		t.Fatal(err)
 	}
-	a.Authenticate("op", "wrong password!")
+	_, _ = a.Authenticate("op", "wrong password!")
 	if a.Locked("op") {
 		t.Error("one failure locked the account: a taken-back login still counts")
 	}
@@ -808,7 +808,7 @@ func TestMixedIterations(t *testing.T) {
 	h1, _ := hash(pw, 1000)
 	h2, _ := hash(pw, 2000)
 	m := &Memory{}
-	m.Save([]byte("account a1 Administrator enabled " + h1 + "\naccount a2 ReadOnly enabled " + h2 + "\n"))
+	must(t, m.Save([]byte("account a1 Administrator enabled "+h1+"\naccount a2 ReadOnly enabled "+h2+"\n")))
 	a, _ := newAccounts(t, m)
 	a.Iterations = 3000
 	gen := a.list[0].gen
@@ -854,7 +854,7 @@ func TestDatabaseErrors(t *testing.T) {
 		"account admin Root enabled " + h + "\n",
 	} {
 		m := &Memory{}
-		m.Save([]byte(data))
+		must(t, m.Save([]byte(data)))
 		_, err := NewAccounts(m)
 		if err == nil {
 			t.Errorf("accepted %q", data[:30])
@@ -868,7 +868,7 @@ func TestDatabaseErrors(t *testing.T) {
 // hashing slots are taken.
 func TestPasswordWritesUseSlots(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	a.verifyWait = 10 * time.Millisecond
 	release := fillSlots(a)
 	defer release()
@@ -886,7 +886,7 @@ func TestPasswordWritesUseSlots(t *testing.T) {
 func TestConcurrentRehash(t *testing.T) {
 	h, _ := hash(pw, 2000)
 	m := &Memory{}
-	m.Save([]byte("account admin Administrator enabled " + h + "\n"))
+	must(t, m.Save([]byte("account admin Administrator enabled "+h+"\n")))
 	a, _ := newAccounts(t, m)
 	a.Iterations = 3000
 	var arrived sync.WaitGroup
@@ -910,7 +910,7 @@ func TestConcurrentRehash(t *testing.T) {
 func TestNoDowngrade(t *testing.T) {
 	h, _ := hash(pw, 5000)
 	m := &Memory{}
-	m.Save([]byte("account admin Administrator enabled " + h + "\n"))
+	must(t, m.Save([]byte("account admin Administrator enabled "+h+"\n")))
 	a, _ := newAccounts(t, m)
 	if _, err := a.Authenticate("admin", pw); err != nil {
 		t.Fatal(err)
@@ -924,8 +924,8 @@ func TestNoDowngrade(t *testing.T) {
 // of the same record neither undoes nor clears a later one.
 func TestStaleWindowSameRecord(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
-	a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 3,
-		LockoutDuration: time.Minute, LockoutCounterResetAfter: 10 * time.Second, BasicAuth: BasicEnabled, SessionTimeout: time.Hour})
+	must(t, a.SetPolicy(Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 3,
+		LockoutDuration: time.Minute, LockoutCounterResetAfter: 10 * time.Second, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}))
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	old := a.countFailure("x", c.now())
@@ -960,25 +960,25 @@ func TestUncountedLoginKeepsLockout(t *testing.T) {
 func TestPolicyLengthAfterWait(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
 	long := strings.Repeat("x", 40)
-	a.Create("admin", long, Administrator)
+	must(t, a.Create("admin", long, Administrator))
 	release := fillSlots(a)
 	errc := make(chan error)
 	go func() { _, err := a.Authenticate("admin", long); errc <- err }()
 	waitFor(t, a, 1)
-	a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 30 })
+	must(t, a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 30 }))
 	release()
 	if err := <-errc; !errors.Is(err, errLogin) {
 		t.Errorf("a login waiting for a slot with a password over the new maximum: %v, want it refused", err)
 	}
 
-	a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 128 })
+	must(t, a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 128 }))
 	a.Unlock("admin")
 	if _, err := a.Authenticate("admin", long); err != nil {
 		t.Fatal(err)
 	}
 	// A policy change forgets remembered passwords; remember it again, as
 	// a login that got past the length check just before the change would.
-	a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 30 })
+	must(t, a.UpdatePolicy(func(p *Policy) { p.MaxPasswordLength = 30 }))
 	a.mu.Lock()
 	a.verified[a.cacheKey("admin", long)] = a.now().Add(verifiedTTL)
 	a.mu.Unlock()
@@ -992,7 +992,7 @@ func TestPolicyLengthAfterWait(t *testing.T) {
 func TestRehashRetry(t *testing.T) {
 	h, _ := hash(pw, 1000)
 	st := &toggleStorage{}
-	st.Memory.Save([]byte("account admin Administrator enabled " + h + "\naccount op Operator enabled " + h + "\n"))
+	must(t, st.Memory.Save([]byte("account admin Administrator enabled "+h+"\naccount op Operator enabled "+h+"\n")))
 	a, c := newAccounts(t, st)
 	a.Iterations = 2000
 	st.fail = true
@@ -1038,7 +1038,7 @@ func (s *countingStorage) Save([]byte) error {
 func TestRehashCooldownAfterSave(t *testing.T) {
 	h, _ := hash(pw, 1000)
 	st := &countingStorage{}
-	st.Memory.Save([]byte("account admin Administrator enabled " + h + "\naccount op Operator enabled " + h + "\n"))
+	must(t, st.Memory.Save([]byte("account admin Administrator enabled "+h+"\naccount op Operator enabled "+h+"\n")))
 	a, c := newAccounts(t, st)
 	a.Iterations = 2000
 	// Both logins check, then hash anew (2 x 3000 iterations), before the
@@ -1076,11 +1076,11 @@ func TestRehashCooldownAfterSave(t *testing.T) {
 	a.rehashAfter.Store(0)
 	st.during = func() { c.advance(30 * time.Second) } // a slow save
 	clear(a.verified)
-	a.Authenticate("admin", pw)
+	_, _ = a.Authenticate("admin", pw)
 	st.during = nil
 	c.advance(rehashCooldown - 10*time.Second) // 5:20 after the login, 4:50 after the save
 	clear(a.verified)
-	a.Authenticate("op", pw)
+	_, _ = a.Authenticate("op", pw)
 	if n := st.saves.Load(); n != 1 {
 		t.Errorf("%d saves, want 1: the cooldown began before the failed save", n)
 	}
@@ -1091,12 +1091,12 @@ func TestRehashCooldownAfterSave(t *testing.T) {
 func TestFailedLoginWork(t *testing.T) {
 	h, _ := hash(pw, 1000)
 	m := &Memory{}
-	m.Save([]byte("account admin Administrator enabled " + h + "\n"))
+	must(t, m.Save([]byte("account admin Administrator enabled "+h+"\n")))
 	a, _ := newAccounts(t, m)
 	a.Iterations = 3000
 	work := func(name string) int64 {
 		before := a.probe.work.Load()
-		a.Authenticate(name, "wrong password!")
+		_, _ = a.Authenticate(name, "wrong password!")
 		return a.probe.work.Load() - before
 	}
 	if known, unknown := work("admin"), work("nobody"); known != unknown || unknown != 3000 {
@@ -1127,7 +1127,7 @@ func TestFailedLoginWork(t *testing.T) {
 // have, logins fail without hashing or padding.
 func TestIterationsTooHigh(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
+	must(t, a.Create("admin", pw, Administrator))
 	a.Iterations = maxIterations + 1
 	for _, name := range []string{"admin", "nobody"} {
 		before := a.probe.work.Load()
@@ -1147,13 +1147,13 @@ func TestLockLiftGuards(t *testing.T) {
 	a, c := newAccounts(t, &Memory{})
 	pol := Policy{MinPasswordLength: 12, MaxPasswordLength: 128, LockoutThreshold: 3,
 		LockoutDuration: 10 * time.Second, LockoutCounterResetAfter: 10 * time.Second, BasicAuth: BasicEnabled, SessionTimeout: time.Hour}
-	a.SetPolicy(pol)
+	must(t, a.SetPolicy(pol))
 	a.mu.Lock()
 	a.countFailure("x", c.now())
 	a.countFailure("x", c.now())
 	r := a.countFailure("x", c.now())
 	a.mu.Unlock()
-	a.UpdatePolicy(func(p *Policy) { p.LockoutThreshold = 2 })
+	must(t, a.UpdatePolicy(func(p *Policy) { p.LockoutThreshold = 2 }))
 	a.mu.Lock()
 	a.undo("x", r)
 	locked := a.locked("x", c.now())
@@ -1163,7 +1163,7 @@ func TestLockLiftGuards(t *testing.T) {
 	}
 
 	pol.LockoutThreshold = 2
-	a.SetPolicy(pol)
+	must(t, a.SetPolicy(pol))
 	a.mu.Lock()
 	r = a.countFailure("y", c.now())
 	a.countFailure("y", c.now())
@@ -1171,7 +1171,7 @@ func TestLockLiftGuards(t *testing.T) {
 	a.mu.Unlock()
 	// Longer windows from now on: the lock expires, but its window is
 	// not reset, so the next failure is counted in it.
-	a.UpdatePolicy(func(p *Policy) { p.LockoutDuration, p.LockoutCounterResetAfter = time.Minute, time.Minute })
+	must(t, a.UpdatePolicy(func(p *Policy) { p.LockoutDuration, p.LockoutCounterResetAfter = time.Minute, time.Minute }))
 	c.advance(11 * time.Second)
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -1187,7 +1187,7 @@ func TestLockLiftGuards(t *testing.T) {
 func TestNoRehashOfDisabledAccount(t *testing.T) {
 	h, _ := hash(pw, 1000)
 	m := &Memory{}
-	m.Save([]byte("account admin Administrator enabled " + h + "\naccount op Operator disabled " + h + "\n"))
+	must(t, m.Save([]byte("account admin Administrator enabled "+h+"\naccount op Operator disabled "+h+"\n")))
 	a, _ := newAccounts(t, m)
 	a.Iterations = 2000
 	before := a.probe.work.Load()
@@ -1206,9 +1206,9 @@ func TestNoRehashOfDisabledAccount(t *testing.T) {
 // authenticated cannot change another account with it.
 func TestChangeByDemotedAccount(t *testing.T) {
 	a, _ := newAccounts(t, &Memory{})
-	a.Create("admin", pw, Administrator)
-	a.Create("admin2", pw, Administrator)
-	a.Create("op", pw, Operator)
+	must(t, a.Create("admin", pw, Administrator))
+	must(t, a.Create("admin2", pw, Administrator))
+	must(t, a.Create("op", pw, Operator))
 	by, _ := a.Get("admin")
 	op := Operator
 	if err := a.Update("admin", &op, nil); err != nil {
@@ -1233,5 +1233,12 @@ func TestHasDoesNotAllocate(t *testing.T) {
 	acc := Account{UserName: "op", RoleID: Operator}
 	if n := testing.AllocsPerRun(100, func() { acc.Has(ConfigureComponents) }); n != 0 {
 		t.Errorf("Has allocates %v times", n)
+	}
+}
+
+func must(t testing.TB, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
 	}
 }
