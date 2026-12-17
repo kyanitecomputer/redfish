@@ -48,7 +48,11 @@ func (p *probe) hashing(work int) func() {
 	p.hashed.Add(1)
 	p.addWork(work)
 	n := p.active.Add(1)
-	for m := p.maxSeen.Load(); n > m && !p.maxSeen.CompareAndSwap(m, n); m = p.maxSeen.Load() {
+	for {
+		m := p.maxSeen.Load()
+		if n <= m || p.maxSeen.CompareAndSwap(m, n) {
+			break
+		}
 	}
 	return func() { p.active.Add(-1) }
 }

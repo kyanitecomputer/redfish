@@ -403,8 +403,10 @@ func TestResumeKeepsDisabled(t *testing.T) {
 func TestStopCounts(t *testing.T) {
 	s := New(newFakeInstaller(), task.New())
 	ctx := context.Background()
-	if !s.Stop() || !s.Stop() {
-		t.Fatal("Stop failed")
+	for range 2 {
+		if !s.Stop() {
+			t.Fatal("Stop failed")
+		}
 	}
 	s.Resume()
 	if us, _ := s.GetUpdateService(ctx); *us.ServiceEnabled {
