@@ -7,7 +7,7 @@ import "sync/atomic"
 // nothing on a nil probe.
 type probe struct {
 	hashed  atomic.Int64 // passwords checked
-	work    atomic.Int64 // PBKDF2 iterations of logins, new hashes included
+	work    atomic.Int64 // hashing work of logins, new hashes included
 	active  atomic.Int32 // passwords being checked
 	maxSeen atomic.Int32 // most passwords checked at once
 
