@@ -4,10 +4,21 @@
 # Validator, the Interop Validator (OCP Baseline Hardware Management profile)
 # and the Protocol Validator against it. Exits non-zero if the Service or
 # Interop Validator reports a failure, or if the Protocol Validator's failures
-# differ from scripts/protocol-baseline.txt.
+# differ from the baseline.
 #
 # Install the validators and the profile first with
 # scripts/setup-validators.sh. Reports are written under logs/.
+#
+# To validate another service, which must be running, set REDFISH_URL, with
+# the scheme: nothing is started then. The environment also takes
+#
+#   REDFISH_USER, REDFISH_PASSWORD  an Administrator; default admin and admin
+#   REDFISH_CA_BUNDLE               the PEM file of the CAs that sign the
+#                                   service's certificate; required for https
+#   REDFISH_BASELINE                the Protocol Validator failures expected
+#                                   of that service; default
+#                                   scripts/protocol-baseline.txt
+#   REDFISH_LOGDIR                  where the reports go; default logs
 #
 # Usage: scripts/validate.sh
 set -euo pipefail
@@ -15,10 +26,26 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PORT=8080
-RHOST="http://127.0.0.1:${PORT}"
+EXTERNAL=${REDFISH_URL:+1}
+RHOST=${REDFISH_URL:-http://127.0.0.1:${PORT}}
+RUSER=${REDFISH_USER:-admin}
+RPASS=${REDFISH_PASSWORD:-admin}
+LOGDIR=${REDFISH_LOGDIR:-logs}
 VENV=third_party/.venv/bin
 PROFILE=profiles/OCPBaselineHardwareManagement.v1_1_1.json
-BASELINE=scripts/protocol-baseline.txt
+BASELINE=${REDFISH_BASELINE:-scripts/protocol-baseline.txt}
+CA_ARGS=(--no-cert-check)
+if [ -n "${REDFISH_CA_BUNDLE:-}" ]; then
+	# The Service and Interop Validators read the bundle through requests.
+	export REQUESTS_CA_BUNDLE=${REDFISH_CA_BUNDLE} SSL_CERT_FILE=${REDFISH_CA_BUNDLE}
+	CA_ARGS=(--ca-bundle "${REDFISH_CA_BUNDLE}")
+fi
+case "${RHOST}" in
+https://*) [ -n "${REDFISH_CA_BUNDLE:-}" ] || {
+	echo "REDFISH_CA_BUNDLE is required for ${RHOST}" >&2
+	exit 1
+} ;;
+esac
 
 export GOWORK=off
 
@@ -27,23 +54,25 @@ if [ ! -x "${VENV}/rf_protocol_validator" ] || [ ! -f "${PROFILE}" ]; then
 	exit 1
 fi
 
-# Refuse to validate whatever else may be listening on the port.
-if curl -fsS -o /dev/null "${RHOST}/redfish/v1" 2>/dev/null; then
-	echo "port ${PORT} is already serving Redfish; stop that server first" >&2
-	exit 1
-fi
+if [ -z "${EXTERNAL}" ]; then
+	# Refuse to validate whatever else may be listening on the port.
+	if curl -fsS -o /dev/null "${RHOST}/redfish/v1" 2>/dev/null; then
+		echo "port ${PORT} is already serving Redfish; stop that server first" >&2
+		exit 1
+	fi
 
-# Build and start the example server in the background. Running the binary
-# directly (rather than via go run) ensures the trap stops the server itself.
-BIN_DIR=$(mktemp -d)
-go build -o "${BIN_DIR}/bmc" ./examples/bmc
-"${BIN_DIR}/bmc" &
-SERVER_PID=$!
-trap 'kill "${SERVER_PID}" 2>/dev/null || true; rm -rf "${BIN_DIR}"' EXIT
+	# Build and start the example server in the background. Running the binary
+	# directly (rather than via go run) ensures the trap stops the server itself.
+	BIN_DIR=$(mktemp -d)
+	go build -o "${BIN_DIR}/bmc" ./examples/bmc
+	"${BIN_DIR}/bmc" &
+	SERVER_PID=$!
+	trap 'kill "${SERVER_PID}" 2>/dev/null || true; rm -rf "${BIN_DIR}"' EXIT
+fi
 
 # Wait for the service root to respond.
 for _ in $(seq 1 30); do
-	if curl -fsS -o /dev/null "${RHOST}/redfish/v1"; then
+	if curl -fsS ${REDFISH_CA_BUNDLE:+--cacert "${REDFISH_CA_BUNDLE}"} -o /dev/null "${RHOST}/redfish/v1"; then
 		break
 	fi
 	sleep 0.5
@@ -52,27 +81,27 @@ done
 status=0
 
 echo "== Redfish Service Validator =="
-if ! "${VENV}/rf_service_validator" -r "${RHOST}" -u admin -p admin --authtype Basic \
-	--schema_directory SchemaFiles --logdir logs; then
+if ! "${VENV}/rf_service_validator" -r "${RHOST}" -u "${RUSER}" -p "${RPASS}" --authtype Basic \
+	--schema_directory SchemaFiles --logdir "${LOGDIR}"; then
 	echo "Service Validator: FAILED"
 	status=1
 fi
 
 echo "== Redfish Interop Validator (OCP Baseline) =="
-if ! "${VENV}/rf_interop_validator" -r "${RHOST}" -u admin -p admin --authtype Basic \
-	--logdir logs "${PROFILE}"; then
+if ! "${VENV}/rf_interop_validator" -r "${RHOST}" -u "${RUSER}" -p "${RPASS}" --authtype Basic \
+	--logdir "${LOGDIR}" "${PROFILE}"; then
 	echo "Interop Validator: FAILED"
 	status=1
 fi
 
 echo "== Redfish Protocol Validator =="
-mkdir -p logs
-REPORT_DIR=$(mktemp -d "logs/protocol-$(date +%Y%m%d-%H%M%S)-XXXX")
+mkdir -p "${LOGDIR}"
+REPORT_DIR=$(mktemp -d "${LOGDIR}/protocol-$(date +%Y%m%d-%H%M%S)-XXXX")
 # It exits with 1 when an assertion fails, which the baseline decides on
 # instead; it writes its reports after all tests, the TSV after the totals in
 # results.json.
 proto=0
-"${VENV}/rf_protocol_validator" -r "${RHOST}" -u admin -p admin \
+"${VENV}/rf_protocol_validator" -r "${RHOST}" -u "${RUSER}" -p "${RPASS}" "${CA_ARGS[@]}" \
 	--report-dir "${REPORT_DIR}" --report-type both || proto=$?
 REPORT=$(ls "${REPORT_DIR}"/*.tsv 2>/dev/null | head -1 || true)
 # Columns: Assertion, Method, Status code, URI, Result, Message, ...

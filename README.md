@@ -105,6 +105,10 @@ scripts/setup-validators.sh
 scripts/validate.sh
 ```
 
+To validate another service that is already running, give its URL: `REDFISH_URL=https://bmc scripts/validate.sh`.
+The comments at the top of `scripts/validate.sh` list the credentials, the CA bundle and the Protocol Validator
+baseline it takes.
+
 Design notes are in [docs/design.html](docs/design.html). Implementation status is tracked in
 [ROADMAP.md](ROADMAP.md).
 
