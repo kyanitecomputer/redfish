@@ -48,7 +48,12 @@ func statusOf(e *server.Error) int {
 
 func newAccounts(t *testing.T, s Storage) (*Accounts, *clock) {
 	t.Helper()
-	a, err := NewAccounts(s)
+	return newAccountsWith(t, s, nil)
+}
+
+func newAccountsWith(t *testing.T, s Storage, h Hasher) (*Accounts, *clock) {
+	t.Helper()
+	a, err := NewAccountsWith(s, h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1241,4 +1246,179 @@ func must(t testing.TB, err error) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// stubHasher is a Hasher that costs nothing: its hashes are "stub:<level>:<hex>",
+// with the password in hex; a level below its current one is stale.
+type stubHasher struct {
+	level    int
+	costErr  error
+	mu       sync.Mutex
+	verified []string
+	padded   int
+}
+
+func (s *stubHasher) Hash(password string) (string, error) {
+	return fmt.Sprintf("stub:%d:%x", s.level, password), nil
+}
+
+func (s *stubHasher) Verify(hash, password string) bool {
+	s.mu.Lock()
+	s.verified = append(s.verified, hash)
+	s.mu.Unlock()
+	return strings.HasSuffix(hash, fmt.Sprintf(":%x", password))
+}
+
+func (s *stubHasher) Fake() string { return fmt.Sprintf("stub:%d:fake", s.level) }
+
+func (s *stubHasher) Cost() (int, error) { return s.level * 10, s.costErr }
+
+func (s *stubHasher) Inspect(hash string) (work int, stale, ok bool) {
+	var level int
+	var rest string
+	if n, _ := fmt.Sscanf(hash, "stub:%d:%s", &level, &rest); n < 1 {
+		return 0, false, false
+	}
+	return level * 10, level < s.level, true
+}
+
+func (s *stubHasher) Pad(work int) {
+	s.mu.Lock()
+	s.padded += work
+	s.mu.Unlock()
+}
+
+func TestAccountsHasher(t *testing.T) {
+	m := &Memory{}
+	h := &stubHasher{level: 1}
+	a, _ := newAccountsWith(t, m, h)
+	if err := a.Create("admin", pw, Administrator); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.list[0].hash; got != fmt.Sprintf("stub:1:%x", pw) {
+		t.Fatalf("stored hash = %q, want the Hasher's", got)
+	}
+
+	tests := []struct {
+		name, user, password string
+		ok                   bool
+		wantPadded           int
+	}{
+		{"right password", "admin", pw, true, 0},
+		{"wrong password", "admin", "wrong password!", false, 0},
+		{"unknown name", "nobody", pw, false, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h.verified, h.padded = nil, 0
+			acc, err := a.Authenticate(tt.user, tt.password)
+			if (err == nil) != tt.ok || tt.ok && acc.UserName != tt.user {
+				t.Fatalf("Authenticate = %v, %v, want ok %v", acc, err, tt.ok)
+			}
+			if len(h.verified) != 1 {
+				t.Errorf("hashes checked = %q, want exactly one", h.verified)
+			}
+			if h.padded != tt.wantPadded {
+				t.Errorf("padded %d, want %d", h.padded, tt.wantPadded)
+			}
+			// An unknown name is checked against a hash that cannot match.
+			if tt.user == "nobody" && !strings.Contains(h.verified[0], "fake") {
+				t.Errorf("an unknown name was checked against %q, want Fake", h.verified[0])
+			}
+		})
+	}
+
+	// A hash weaker than a new one: a failed login is padded to the cost,
+	// the next good login replaces it.
+	h.level = 3
+	a.mu.Lock()
+	clear(a.verified)
+	a.mu.Unlock()
+	h.verified, h.padded = nil, 0
+	if _, err := a.Authenticate("admin", "wrong password!"); err == nil {
+		t.Fatal("wrong password accepted")
+	}
+	if h.padded != 20 {
+		t.Errorf("padded %d, want 20, the work a stale hash lacks", h.padded)
+	}
+	if _, err := a.Authenticate("admin", pw); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.list[0].hash; got != fmt.Sprintf("stub:3:%x", pw) {
+		t.Errorf("hash after a login = %q, want it replaced by the current one", got)
+	}
+	if b, err := NewAccountsWith(m, h); err != nil || b.list[0].hash != fmt.Sprintf("stub:3:%x", pw) {
+		t.Errorf("stored hash was not saved: %v", err)
+	}
+}
+
+func TestAccountsHasherRefusesOthersHashes(t *testing.T) {
+	m := &Memory{}
+	a, _ := newAccounts(t, m)
+	if err := a.Create("admin", pw, Administrator); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewAccountsWith(m, &stubHasher{level: 1}); err == nil {
+		t.Error("a database with PBKDF2 hashes was loaded by another Hasher")
+	}
+}
+
+func TestAccountsHasherCostError(t *testing.T) {
+	bad := errors.New("not configured")
+	h := &stubHasher{level: 1}
+	a, _ := newAccountsWith(t, &Memory{}, h)
+	if err := a.Create("admin", pw, Administrator); err != nil {
+		t.Fatal(err)
+	}
+	h.costErr = bad
+	if _, err := a.Authenticate("admin", pw); !errors.Is(err, bad) {
+		t.Errorf("Authenticate = %v, want the Hasher's error", err)
+	}
+}
+
+func TestPBKDF2Hasher(t *testing.T) {
+	h := PBKDF2{Iterations: 1000}
+	got, err := h.Hash(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name  string
+		hash  string
+		match bool
+		work  int
+		stale bool
+		valid bool
+	}{
+		{"current", got, true, 1000, false, true},
+		{"fake", h.Fake(), false, 1000, false, true},
+		{"stale", mustHash(t, 500), true, 500, true, true},
+		{"not a hash", "plaintext", false, 0, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			work, stale, valid := h.Inspect(tt.hash)
+			if work != tt.work || stale != tt.stale || valid != tt.valid {
+				t.Errorf("Inspect = %d, %v, %v, want %d, %v, %v", work, stale, valid, tt.work, tt.stale, tt.valid)
+			}
+			if valid && h.Verify(tt.hash, pw) != tt.match {
+				t.Errorf("Verify = %v, want %v", !tt.match, tt.match)
+			}
+		})
+	}
+	if _, err := (PBKDF2{Iterations: maxIterations + 1}).Cost(); err == nil {
+		t.Error("Cost accepted too many iterations")
+	}
+	if c, err := (PBKDF2{}).Cost(); err != nil || c != DefaultIterations {
+		t.Errorf("Cost = %d, %v, want the default", c, err)
+	}
+}
+
+func mustHash(t *testing.T, iter int) string {
+	t.Helper()
+	h, err := hash(pw, iter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
