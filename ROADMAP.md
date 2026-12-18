@@ -6,7 +6,7 @@ Implementation status of the Redfish service library. Status values: **done**, *
 
 | Item | Status | Notes |
 |---|---|---|
-| CSDL parsing and type resolution | done | DSP8010 2026.1 |
+| CSDL parsing and type resolution | done | DSP8010 2026.2 |
 | Reflection-free models and marshalers | done | |
 | Opt-in `Register*` per resource | done | |
 | `$metadata` and OData service document | done | Trimmed to generated types |
@@ -63,3 +63,11 @@ Implementation status of the Redfish service library. Status values: **done**, *
 | PCIeDevice, PCIeFunction | later | |
 | Storage, Drive | later | |
 | Power and thermal sensors | partial | Subsystems only, empty sensor collections |
+
+## Conformance
+
+| Item | Status | Notes |
+|---|---|---|
+| DMTF Service Validator | done | `scripts/validate.sh`, in CI |
+| DMTF Interop Validator, OCP Baseline Hardware Management v1.1.1 | done | |
+| DMTF Protocol Validator | partial | Failing assertions listed in `scripts/protocol-baseline.txt` |

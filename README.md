@@ -66,10 +66,10 @@ Part of the [Kyanite](https://github.com/kyanitecomputer) stack.
 
 ## Development
 
-PATCH and action bodies are parsed with `encoding/json/jsontext`, which currently needs the JSON v2 experiment:
+The module needs Go 1.27 or later: PATCH and action bodies are parsed with `encoding/json/jsontext`,
+which Go 1.26 only provides with `GOEXPERIMENT=jsonv2`.
 
 ```sh
-export GOEXPERIMENT=jsonv2
 go build ./...
 go test ./...
 ```
@@ -80,6 +80,12 @@ Regenerate the resource package after changing the target list in `gen/targets.t
 go generate ./gen
 ```
 
+Move the vendored CSDL to another DMTF release, which also regenerates the package:
+
+```sh
+scripts/update-schema.sh 2026.2
+```
+
 Run the example service on `:8080`:
 
 ```sh
@@ -87,10 +93,17 @@ go run ./examples/bmc
 ```
 
 `scripts/validate.sh` boots the example and runs the DMTF
-[Redfish-Service-Validator](https://github.com/DMTF/Redfish-Service-Validator) and
-[Redfish-Interop-Validator](https://github.com/DMTF/Redfish-Interop-Validator). It expects both validators cloned under
-`third_party/` with a Python venv at `third_party/.venv`, the extracted DSP8010 schema files in `SchemaFiles/`, and the
-OCP profile at `profiles/OCPBaselineHardwareManagement.v1_1_1.json`.
+[Redfish-Service-Validator](https://github.com/DMTF/Redfish-Service-Validator),
+[Redfish-Interop-Validator](https://github.com/DMTF/Redfish-Interop-Validator) with the OCP Baseline Hardware
+Management profile, and [Redfish-Protocol-Validator](https://github.com/DMTF/Redfish-Protocol-Validator).
+`scripts/setup-validators.sh` installs the versions pinned in `scripts/validators.txt` into a venv at
+`third_party/.venv` and downloads the profile. The Protocol Validator's failures must match
+`scripts/protocol-baseline.txt`, the protocol rules not met yet; fixing one means removing its line.
+
+```sh
+scripts/setup-validators.sh
+scripts/validate.sh
+```
 
 Design notes are in [docs/design.html](docs/design.html). Implementation status is tracked in
 [ROADMAP.md](ROADMAP.md).

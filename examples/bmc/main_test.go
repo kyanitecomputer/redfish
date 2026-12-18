@@ -115,7 +115,7 @@ func TestServiceRoot(t *testing.T) {
 		if m["@odata.id"] != "/redfish/v1" {
 			t.Errorf("%s: @odata.id = %v", path, m["@odata.id"])
 		}
-		if m["@odata.type"] != "#ServiceRoot.v1_21_0.ServiceRoot" {
+		if m["@odata.type"] != "#ServiceRoot.v1_22_0.ServiceRoot" {
 			t.Errorf("%s: @odata.type = %v", path, m["@odata.type"])
 		}
 		if m["@odata.context"] != "/redfish/v1/$metadata#ServiceRoot.ServiceRoot" {
@@ -317,6 +317,34 @@ func TestComputerSystemReset(t *testing.T) {
 		}
 		if m := getJSON(t, srv.URL, "/redfish/v1/Systems/1"); m["PowerState"] != tt.power {
 			t.Errorf("after POST %s %s: PowerState = %v, want %s", tt.uri, tt.body, m["PowerState"], tt.power)
+		}
+	}
+}
+
+func TestManagerReset(t *testing.T) {
+	srv := newServer(t)
+	m := getJSON(t, srv.URL, "/redfish/v1/Managers/bmc")
+	reset, _ := m["Actions"].(map[string]any)["#Manager.Reset"].(map[string]any)
+	if reset["target"] != "/redfish/v1/Managers/bmc/Actions/Manager.Reset" {
+		t.Errorf("#Manager.Reset target = %v", reset["target"])
+	}
+	for _, tt := range []struct {
+		uri, body string
+		status    int
+	}{
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"ForceRestart"}`, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"GracefulRestart"}`, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", ``, http.StatusNoContent},
+		{"/redfish/v1/Managers/bmc", `{"ResetType":"ForceOff"}`, http.StatusBadRequest},
+		{"/redfish/v1/Managers/nope", `{"ResetType":"ForceRestart"}`, http.StatusNotFound},
+	} {
+		resp, err := http.Post(srv.URL+tt.uri+"/Actions/Manager.Reset", "application/json", strings.NewReader(tt.body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tt.status {
+			t.Errorf("POST %s %s: status %d, want %d", tt.uri, tt.body, resp.StatusCode, tt.status)
 		}
 	}
 }
