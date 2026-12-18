@@ -3,11 +3,8 @@ package auth
 import (
 	"bufio"
 	"bytes"
-	"crypto/pbkdf2"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
-	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -237,18 +234,20 @@ var errSuperseded error = &server.Error{
 }
 
 // Accounts holds the local accounts and the policy of the account service.
-// Passwords are kept as salted PBKDF2-HMAC-SHA256 hashes. Every change is
+// Passwords are kept as salted hashes, by default PBKDF2-HMAC-SHA256. Every change is
 // saved to the Storage before it takes effect.
 //
 // Failed logins are counted per user name, whether an account has it or
 // not, so that a lockout does not tell which names exist either.
 type Accounts struct {
-	// Iterations is the PBKDF2 iteration count of new password hashes;
-	// DefaultIterations when zero. Hashes keep the count they were made with.
-	// Set it before using the Accounts.
+	// Iterations is the PBKDF2 iteration count of new password hashes of the
+	// default Hasher; DefaultIterations when zero. Hashes keep the count they
+	// were made with. It has no effect with a Hasher of NewAccountsWith. Set
+	// it before using the Accounts.
 	Iterations int
 
 	storage Storage
+	hash    Hasher // nil for PBKDF2 with Iterations
 	now     func() time.Time
 	slots   chan struct{}
 	waiting atomic.Int32
@@ -305,8 +304,16 @@ type reservation struct {
 // first Administrator with Create, for example from a password provisioned
 // with the device.
 func NewAccounts(s Storage) (*Accounts, error) {
+	return NewAccountsWith(s, nil)
+}
+
+// NewAccountsWith is NewAccounts with the Hasher h that makes and checks the
+// password hashes, PBKDF2 with Accounts.Iterations if nil. The stored hashes
+// must be the ones h can check: it refuses a database with others.
+func NewAccountsWith(s Storage, h Hasher) (*Accounts, error) {
 	a := &Accounts{
 		storage:     s,
+		hash:        h,
 		now:         time.Now,
 		verifyWait:  verifyWait,
 		maxFailures: maxFailures,
@@ -321,18 +328,19 @@ func NewAccounts(s Storage) (*Accounts, error) {
 		return nil, err
 	}
 	if data != nil {
-		if a.list, a.policy, err = parse(data); err != nil {
+		if a.list, a.policy, err = parse(data, a.hasher()); err != nil {
 			return nil, err
 		}
 	}
 	return a, nil
 }
 
-func (a *Accounts) iterations() int {
-	if a.Iterations > 0 {
-		return a.Iterations
+// hasher returns the Hasher of new password hashes.
+func (a *Accounts) hasher() Hasher {
+	if a.hash != nil {
+		return a.hash
 	}
-	return DefaultIterations
+	return PBKDF2{Iterations: a.Iterations}
 }
 
 // Policy returns the policy of the account service.
@@ -625,19 +633,19 @@ func (a *Accounts) find(name string) *account {
 // let others guess without limit. The count also starts again
 // LockoutCounterResetAfter after the first failure.
 //
-// An unknown name is checked against a hash with the current iteration count
-// and one PBKDF2 block. A failed login with an account whose hash takes less
-// work, iterations times blocks, does the missing iterations too, so both
-// take as long; the account gets a new hash at its next successful login if
-// its count is lower. Hashes that take more work, left from a service that
-// used a higher count or a longer key, are kept: failed logins with those
-// names take longer than with unknown names, which tells that the names
-// exist. Logins fail without hashing while Iterations is above the most a
-// stored hash may have, even with a remembered password.
+// An unknown name is checked against Hasher.Fake, as expensive as a new
+// hash. A failed login with an account whose hash takes less work than a new
+// one has the Hasher pad the missing work, so that both take as long; the
+// account gets a new hash at its next successful login if Inspect calls it
+// stale. Hashes that take more work, left from a service that used a higher
+// cost, are kept: failed logins with those names take longer than with
+// unknown names, which tells that the names exist. Logins fail without
+// hashing while Hasher.Cost fails, even with a remembered password.
 func (a *Accounts) Authenticate(name, password string) (Account, error) {
-	cost := a.iterations()
-	if cost > maxIterations {
-		return Account{}, fmt.Errorf("auth: %d PBKDF2 iterations, want 1 to %d", cost, maxIterations)
+	hasher := a.hasher()
+	cost, err := hasher.Cost()
+	if err != nil {
+		return Account{}, err
 	}
 	// A password longer than any policy allows is not even hashed for the
 	// cache key.
@@ -686,17 +694,18 @@ func (a *Accounts) Authenticate(name, password string) (Account, error) {
 	a.mu.Unlock()
 
 	a.probe.check()
-	ph, _ := parseHash(h)
-	ok := a.check(ph, password)
+	work, stale, valid := hasher.Inspect(h)
+	ok := valid && a.check(hasher, h, work, password)
 	// The cooldown is checked here to save hashing, and again before the
 	// save, which decides.
 	var rehash string
 	switch {
-	case ok && acc != nil && acc.Enabled && ph.iter < cost && now.UnixNano() >= a.rehashAfter.Load():
+	case ok && acc != nil && acc.Enabled && stale && now.UnixNano() >= a.rehashAfter.Load():
 		a.probe.addWork(cost)
-		rehash, _ = hash(password, cost)
-	case !ok && ph.work() < cost:
-		a.pad(cost - ph.work())
+		rehash, _ = hasher.Hash(password)
+	case !ok && work < cost:
+		a.probe.addWork(cost - work)
+		hasher.Pad(cost - work)
 	}
 
 	a.mu.Lock()
@@ -744,7 +753,7 @@ func (a *Accounts) hashPassword(password string) (string, error) {
 		return "", err
 	}
 	defer a.release()
-	return hash(password, a.iterations())
+	return a.hasher().Hash(password)
 }
 
 // acquire waits for a slot to hash a password, or fails with ErrBusy after
@@ -767,29 +776,24 @@ func (a *Accounts) acquire() error {
 
 func (a *Accounts) release() { <-a.slots }
 
-// check reports whether password matches h; the caller holds a slot.
-func (a *Accounts) check(h pbkdf2Hash, password string) bool {
+// check reports whether password matches h, which takes work; the caller
+// holds a slot.
+func (a *Accounts) check(hasher Hasher, h string, work int, password string) bool {
 	if a.probe != nil {
-		defer a.probe.hashing(h.work())()
+		defer a.probe.hashing(work)()
 	}
-	return h.matches(password)
+	return hasher.Verify(h, password)
 }
-
-// pad does iter PBKDF2 iterations for nothing; the caller holds a slot.
-func (a *Accounts) pad(iter int) {
-	a.probe.addWork(iter)
-	_, _ = pbkdf2.Key(sha256.New, "", padSalt[:], iter, sha256.Size)
-}
-
-var padSalt [16]byte
 
 // unknownHash returns the hash to check the password of an unknown user name
-// against: random, so that no password matches, with the current iteration
-// count, so that checking it takes as long as a real one. a.mu must be held.
+// against: random, so that no password matches, and as expensive to check as
+// a new hash, so that checking it takes as long as a real one. a.mu must be
+// held.
 func (a *Accounts) unknownHash() string {
-	if iter := a.iterations(); hashIterations(a.dummy) != iter {
-		b64 := base64.RawStdEncoding
-		a.dummy = fmt.Sprintf("$pbkdf2-sha256$%d$%s$%s", iter, b64.EncodeToString(randomBytes(16)), b64.EncodeToString(randomBytes(sha256.Size)))
+	h := a.hasher()
+	cost, _ := h.Cost()
+	if work, _, ok := h.Inspect(a.dummy); !ok || work != cost {
+		a.dummy = h.Fake()
 	}
 	return a.dummy
 }
@@ -902,68 +906,6 @@ func newGen() uint64 {
 	return binary.BigEndian.Uint64(b[:])
 }
 
-// hash returns the PBKDF2 hash of password with a new salt.
-func hash(password string, iter int) (string, error) {
-	if iter < 1 || iter > maxIterations {
-		return "", fmt.Errorf("auth: %d PBKDF2 iterations, want 1 to %d", iter, maxIterations)
-	}
-	salt := randomBytes(16)
-	key, err := pbkdf2.Key(sha256.New, password, salt, iter, sha256.Size)
-	if err != nil {
-		return "", err
-	}
-	b64 := base64.RawStdEncoding
-	return fmt.Sprintf("$pbkdf2-sha256$%d$%s$%s", iter, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
-}
-
-// pbkdf2Hash is a stored password hash, split.
-type pbkdf2Hash struct {
-	iter      int
-	salt, key []byte
-}
-
-// parseHash splits a stored hash, and reports whether it is one that can be
-// checked. The zero pbkdf2Hash, of a hash that cannot, matches no password.
-func parseHash(h string) (pbkdf2Hash, bool) {
-	f := strings.Split(h, "$")
-	if len(f) != 5 || f[0] != "" || f[1] != "pbkdf2-sha256" {
-		return pbkdf2Hash{}, false
-	}
-	iter, err := strconv.Atoi(f[2])
-	if err != nil || iter < 1 || iter > maxIterations {
-		return pbkdf2Hash{}, false
-	}
-	b64 := base64.RawStdEncoding
-	salt, err1 := b64.DecodeString(f[3])
-	key, err2 := b64.DecodeString(f[4])
-	if err1 != nil || err2 != nil || len(salt) < 8 || len(salt) > 64 || len(key) < 16 || len(key) > 64 {
-		return pbkdf2Hash{}, false
-	}
-	return pbkdf2Hash{iter, salt, key}, true
-}
-
-// hashIterations returns the iteration count of a stored hash, 0 if it has
-// none.
-func hashIterations(h string) int {
-	p, _ := parseHash(h)
-	return p.iter
-}
-
-// work returns the PBKDF2 iterations that checking the hash takes: its count
-// for each SHA-256 block of its key.
-func (p pbkdf2Hash) work() int {
-	return p.iter * ((len(p.key) + sha256.Size - 1) / sha256.Size)
-}
-
-// matches reports whether password matches the hash.
-func (p pbkdf2Hash) matches(password string) bool {
-	if p.iter == 0 {
-		return false
-	}
-	got, err := pbkdf2.Key(sha256.New, password, p.salt, p.iter, len(p.key))
-	return err == nil && subtle.ConstantTimeCompare(got, p.key) == 1
-}
-
 func checkName(name string) error {
 	ok := len(name) >= 1 && len(name) <= 32 && !strings.HasPrefix(name, ".") &&
 		!strings.HasPrefix(name, "_") && !strings.HasPrefix(name, "-") &&
@@ -1038,7 +980,7 @@ func format(list []*account, p Policy) []byte {
 	return b.Bytes()
 }
 
-func parse(data []byte) ([]*account, Policy, error) {
+func parse(data []byte, h Hasher) ([]*account, Policy, error) {
 	p := DefaultPolicy
 	var list []*account
 	sc := bufio.NewScanner(bytes.NewReader(data))
@@ -1078,7 +1020,7 @@ func parse(data []byte) ([]*account, Policy, error) {
 			}
 		case f[0] == "account" && len(f) == 5:
 			acc := &account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", gen: newGen(), hash: f[4]}
-			_, hashOK := parseHash(acc.hash)
+			_, _, hashOK := h.Inspect(acc.hash)
 			switch {
 			case checkName(acc.UserName) != nil:
 				return nil, p, bad("bad user name")
