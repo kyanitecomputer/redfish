@@ -26,7 +26,7 @@ Part of the [Kyanite](https://github.com/kyanitecomputer) stack.
 - Lets providers return a `server.Error` to choose the HTTP status and base message of an error response.
 - Authenticates requests with sessions (`X-Auth-Token`), HTTP Basic, or verified TLS client certificates, checks
   the privileges of the Administrator, Operator and ReadOnly roles, and serves the `AccountService` with accounts
-  and roles and the `SessionService` with sessions. Passwords are stored as PBKDF2-HMAC-SHA256 hashes; failed logins
+  and roles and the `SessionService` with sessions. Passwords are stored as PBKDF2-HMAC-SHA256 hashes, or as those of the `Hasher` the service sets; failed logins
   lock the user name for a while, and at most two passwords, for logins or password changes, are hashed at a time.
   Changes sent by a browser from another origin are refused.
 - Serves the `UpdateService` with firmware and software inventory, `SimpleUpdate`, multipart HTTP push updates,
