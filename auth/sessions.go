@@ -3,7 +3,6 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"slices"
 	"strings"
@@ -78,7 +77,7 @@ func (s *sessions) create(acc Account, origin string, now time.Time, timeout tim
 	tok := make([]byte, 32)
 	rand.Read(id)
 	rand.Read(tok)
-	token := base64.RawURLEncoding.EncodeToString(tok)
+	token := hex.EncodeToString(tok) // 256 bits as 64 lowercase hex digits
 	sess := &session{id: hex.EncodeToString(id), user: acc.UserName, gen: acc.gen, origin: origin, created: now, lastUsed: now}
 	h := sha256.Sum256([]byte(token))
 	s.byID[sess.id] = sess
