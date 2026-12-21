@@ -23,6 +23,12 @@
 # Usage: scripts/validate.sh
 set -euo pipefail
 
+# Paths given in the environment are relative to where it is run, not to the
+# repository the script moves to.
+for v in REDFISH_CA_BUNDLE REDFISH_BASELINE REDFISH_LOGDIR; do
+	[ -z "${!v:-}" ] || export "$v=$(realpath -m "${!v}")"
+done
+
 cd "$(dirname "$0")/.."
 
 PORT=8080
