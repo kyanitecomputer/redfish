@@ -141,3 +141,20 @@ func TestZeroBuilder(t *testing.T) {
 		t.Errorf("zero Builder with a member = %s", got)
 	}
 }
+
+func TestWithExtendedInfo(t *testing.T) {
+	info := ExtendedInfo{MessageID: "Base.1.0.X", Message: "m", Severity: "OK"}
+	tests := []struct{ name, body, want string }{
+		{"object", `{"a":1}`, `{"a":1,"@Message.ExtendedInfo":[{"@odata.type":"#Message.v1_1_2.Message","MessageId":"Base.1.0.X","Message":"m","MessageSeverity":"OK"}]}`},
+		{"empty object", `{}`, `{"@Message.ExtendedInfo":[{"@odata.type":"#Message.v1_1_2.Message","MessageId":"Base.1.0.X","Message":"m","MessageSeverity":"OK"}]}`},
+		{"not an object", `[1]`, `[1]`},
+	}
+	for _, tt := range tests {
+		if got := string(WithExtendedInfo([]byte(tt.body), info)); got != tt.want {
+			t.Errorf("%s: got %s, want %s", tt.name, got, tt.want)
+		}
+	}
+	if got := string(WithExtendedInfo([]byte(`{"a":1}`))); got != `{"a":1}` {
+		t.Errorf("no infos: %s", got)
+	}
+}

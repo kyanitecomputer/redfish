@@ -20,6 +20,7 @@ const (
 	MsgUnrecognizedRequestBody         = "Base.1.0.UnrecognizedRequestBody"
 
 	MsgNoValidSession                = "Base.1.0.NoValidSession"
+	MsgPasswordChangeRequired        = "Base.1.0.PasswordChangeRequired"
 	MsgInsufficientPrivilege         = "Base.1.0.InsufficientPrivilege"
 	MsgCreateLimitReachedForResource = "Base.1.0.CreateLimitReachedForResource"
 	MsgResourceAlreadyExists         = "Base.1.0.ResourceAlreadyExists"
@@ -51,19 +52,42 @@ func (e Error) Bytes() []byte {
 	inner.String("code", e.Code)
 	inner.String("message", e.Message)
 	if len(e.ExtendedInfo) > 0 {
-		items := make([][]byte, len(e.ExtendedInfo))
-		for i, ei := range e.ExtendedInfo {
-			m := NewBuilder()
-			m.String("@odata.type", "#Message.v1_1_2.Message")
-			m.OptString("MessageId", ei.MessageID)
-			m.OptString("Message", ei.Message)
-			m.OptString("MessageSeverity", ei.Severity)
-			m.OptString("Resolution", ei.Resolution)
-			items[i] = m.Bytes()
-		}
-		inner.RawArray("@Message.ExtendedInfo", items)
+		inner.RawArray("@Message.ExtendedInfo", extendedInfoItems(e.ExtendedInfo))
 	}
 	outer := NewBuilder()
 	outer.Raw("error", inner.Bytes())
 	return outer.Bytes()
+}
+
+func extendedInfoItems(infos []ExtendedInfo) [][]byte {
+	items := make([][]byte, len(infos))
+	for i, ei := range infos {
+		m := NewBuilder()
+		m.String("@odata.type", "#Message.v1_1_2.Message")
+		m.OptString("MessageId", ei.MessageID)
+		m.OptString("Message", ei.Message)
+		m.OptString("MessageSeverity", ei.Severity)
+		m.OptString("Resolution", ei.Resolution)
+		items[i] = m.Bytes()
+	}
+	return items
+}
+
+// WithExtendedInfo returns body, a JSON object, with infos as its
+// @Message.ExtendedInfo, for a response that succeeded but has something to
+// tell.
+func WithExtendedInfo(body []byte, infos ...ExtendedInfo) []byte {
+	b := NewBuilder()
+	b.RawArray("@Message.ExtendedInfo", extendedInfoItems(infos))
+	extra := b.Bytes() // {"@Message.ExtendedInfo":[...]}
+	if len(infos) == 0 || len(body) < 2 || body[len(body)-1] != '}' {
+		return body
+	}
+	out := make([]byte, 0, len(body)+len(extra))
+	out = append(out, body[:len(body)-1]...)
+	if len(body) > 2 {
+		out = append(out, ',')
+	}
+	out = append(out, extra[1:]...)
+	return out
 }
