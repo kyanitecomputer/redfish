@@ -72,9 +72,16 @@ type Account struct {
 	RoleID   string
 	Enabled  bool
 
-	// gen changes when the account is created, gets another password or is
-	// disabled; sessions opened with an older one have ended.
-	gen uint64
+	// PasswordChangeRequired says that the password was set by someone
+	// else and its owner must change it before anything else: the service
+	// refuses the account every request but its own password change.
+	PasswordChangeRequired bool
+
+	// Generation changes when the account is created, gets another password
+	// or is disabled, and with it every session opened before: those of an
+	// older one have ended. A store may change it for other reasons, such as
+	// a new role; it is never zero.
+	Generation uint64
 }
 
 // Has reports whether the role of the account grants p.
@@ -420,7 +427,7 @@ func (a *Accounts) superseded(by *Account) bool {
 		return false
 	}
 	cur := a.find(by.UserName)
-	return cur == nil || cur.gen != by.gen || cur.RoleID != by.RoleID
+	return cur == nil || cur.Generation != by.Generation || cur.RoleID != by.RoleID
 }
 
 // Create adds an enabled account. The name must be 1 to 32 letters, digits,
@@ -457,7 +464,7 @@ func (a *Accounts) create(name, password, role string, enabled bool, by *Account
 	if err := checkPassword(a.policy, password); err != nil {
 		return err
 	}
-	acc := &account{UserName: name, RoleID: role, Enabled: enabled, gen: newGen(), hash: h}
+	acc := &account{UserName: name, RoleID: role, Enabled: enabled, Generation: newGen(), hash: h}
 	return a.commit(append(slices.Clone(a.list), acc), a.policy)
 }
 
@@ -518,19 +525,19 @@ func (a *Accounts) change(name string, role *string, enabled *bool, password *st
 			return 0, Account{}, err
 		}
 	}
-	prev := a.list[i].gen
+	prev := a.list[i].Generation
 	acc := *a.list[i]
 	if role != nil {
 		acc.RoleID = *role
 	}
 	if enabled != nil {
 		if acc.Enabled && !*enabled {
-			acc.gen = newGen()
+			acc.Generation = newGen()
 		}
 		acc.Enabled = *enabled
 	}
 	if password != nil {
-		acc.hash, acc.gen = h, newGen()
+		acc.hash, acc.Generation = h, newGen()
 	}
 	list := slices.Clone(a.list)
 	list[i] = &acc
@@ -714,7 +721,7 @@ func (a *Accounts) Authenticate(name, password string) (Account, error) {
 	switch {
 	case acc == nil || !ok || n > a.policy.MaxPasswordLength:
 		return Account{}, errLogin
-	case cur == nil || cur.gen != acc.gen:
+	case cur == nil || cur.Generation != acc.Generation:
 		// The account changed while the password was hashed: not the client's
 		// failure. A concurrent login that rehashes the same password keeps
 		// the generation.
@@ -1019,7 +1026,7 @@ func parse(data []byte, h Hasher) ([]*account, Policy, error) {
 				return nil, p, bad("unknown setting")
 			}
 		case f[0] == "account" && len(f) == 5:
-			acc := &account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", gen: newGen(), hash: f[4]}
+			acc := &account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", Generation: newGen(), hash: f[4]}
 			_, _, hashOK := h.Inspect(acc.hash)
 			switch {
 			case checkName(acc.UserName) != nil:
