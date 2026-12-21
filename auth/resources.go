@@ -339,8 +339,8 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 // the principal, so this only guards callers that do not give it.)
 func (s *Service) keepOwnSession(prev uint64, acc Account, pr Principal) {
 	s.accounts.probe.rebind()
-	if acc.Enabled && acc.UserName == pr.Account.UserName && pr.SessionID != "" && prev == pr.Account.gen {
-		s.sessions.rebind(pr.SessionID, prev, acc.gen)
+	if acc.Enabled && acc.UserName == pr.Account.UserName && pr.SessionID != "" && prev == pr.Account.Generation {
+		s.sessions.rebind(pr.SessionID, prev, acc.Generation)
 	}
 }
 
@@ -391,7 +391,7 @@ func (s *Service) ChangePasswordManagerAccount(ctx context.Context, p server.Par
 			MessageID: odata.MsgActionParameterValueFormatError,
 			Message:   "The value for the parameter SessionAccountPassword is not the password of the account of the session.",
 		}
-	} else if acc.gen != pr.Account.gen {
+	} else if acc.Generation != pr.Account.Generation {
 		return nil, errSuperseded
 	}
 	defer s.holdOwnSession(name, pr)()

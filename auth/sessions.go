@@ -78,7 +78,7 @@ func (s *sessions) create(acc Account, origin string, now time.Time, timeout tim
 	rand.Read(id)
 	rand.Read(tok)
 	token := hex.EncodeToString(tok) // 256 bits as 64 lowercase hex digits
-	sess := &session{id: hex.EncodeToString(id), user: acc.UserName, gen: acc.gen, origin: origin, created: now, lastUsed: now}
+	sess := &session{id: hex.EncodeToString(id), user: acc.UserName, gen: acc.Generation, origin: origin, created: now, lastUsed: now}
 	h := sha256.Sum256([]byte(token))
 	s.byID[sess.id] = sess
 	s.byToken[h] = sess

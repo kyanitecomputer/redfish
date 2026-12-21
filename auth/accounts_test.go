@@ -816,7 +816,7 @@ func TestMixedIterations(t *testing.T) {
 	must(t, m.Save([]byte("account a1 Administrator enabled "+h1+"\naccount a2 ReadOnly enabled "+h2+"\n")))
 	a, _ := newAccounts(t, m)
 	a.Iterations = 3000
-	gen := a.list[0].gen
+	gen := a.list[0].Generation
 	for _, name := range []string{"a1", "a2"} {
 		if _, err := a.Authenticate(name, pw); err != nil {
 			t.Fatal(err)
@@ -827,7 +827,7 @@ func TestMixedIterations(t *testing.T) {
 			t.Errorf("%s: %d iterations after login, want 3000", acc.UserName, n)
 		}
 	}
-	if a.list[0].gen != gen {
+	if a.list[0].Generation != gen {
 		t.Error("the new hash ended the account's sessions")
 	}
 	a.mu.Lock()

@@ -161,7 +161,7 @@ func (s *Service) authenticate(r *http.Request) (Principal, error) {
 		// a lockout: failed logins of someone else must not end it or stop its
 		// certificate.
 		acc, ok := s.accounts.Get(sess.user)
-		if !ok || !acc.Enabled || acc.gen != sess.gen {
+		if !ok || !acc.Enabled || acc.Generation != sess.gen {
 			return Principal{}, errLogin
 		}
 		s.sessions.touch(sess.id, now)
@@ -188,7 +188,7 @@ func (s *Service) authenticate(r *http.Request) (Principal, error) {
 // works: its account exists, is enabled and has that generation.
 func (s *Service) current(user string, gen uint64) bool {
 	acc, ok := s.accounts.Get(user)
-	return ok && acc.Enabled && acc.gen == gen
+	return ok && acc.Enabled && acc.Generation == gen
 }
 
 // loginFailed answers a request whose credentials failed: 503 for ErrBusy,
