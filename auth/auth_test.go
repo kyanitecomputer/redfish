@@ -22,6 +22,9 @@ import (
 // testService serves the auth resources and a few others behind Handler, for
 // accounts admin (Administrator), op (Operator) and viewer (ReadOnly), all
 // with the password pw.
+// acc returns the Accounts of the service.
+func (ts *testService) acc() *Accounts { return ts.s.Accounts().(*Accounts) }
+
 type testService struct {
 	t     *testing.T
 	s     *Service
@@ -50,7 +53,7 @@ func newTestService(t *testing.T) *testService {
 }
 
 // request is a request to send; auth is "user" for Basic with pw, "token:<t>"
-// for a session, or "" for none.
+// for a session, "user:password" for Basic with another password, or "" for none.
 func (ts *testService) do(method, path, auth, body string) (*httptest.ResponseRecorder, map[string]any) {
 	ts.t.Helper()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -58,7 +61,11 @@ func (ts *testService) do(method, path, auth, body string) (*httptest.ResponseRe
 	case strings.HasPrefix(auth, "token:"):
 		r.Header.Set("X-Auth-Token", strings.TrimPrefix(auth, "token:"))
 	case auth != "":
-		r.SetBasicAuth(auth, pw)
+		user, password, ok := strings.Cut(auth, ":")
+		if !ok {
+			password = pw
+		}
+		r.SetBasicAuth(user, password)
 	}
 	w := httptest.NewRecorder()
 	ts.h.ServeHTTP(w, r)
@@ -226,7 +233,7 @@ func TestOwnAccount(t *testing.T) {
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+other, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("other session after the change: status %d", w.Code)
 	}
-	if _, err := ts.s.accounts.Authenticate("viewer", "a new long password"); err != nil {
+	if _, err := ts.acc().Authenticate("viewer", "a new long password"); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 }
@@ -241,7 +248,7 @@ func TestChangePassword(t *testing.T) {
 	if w, _ := ts.do("POST", target, "token:"+token, `{"NewPassword":"a new long password","SessionAccountPassword":"`+pw+`"}`); w.Code != http.StatusNoContent {
 		t.Errorf("ChangePassword: status %d %s", w.Code, w.Body)
 	}
-	if _, err := ts.s.accounts.Authenticate("op", "a new long password"); err != nil {
+	if _, err := ts.acc().Authenticate("op", "a new long password"); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 	if w, _ := ts.do("POST", AccountsURI+"/viewer/Actions/ManagerAccount.ChangePassword", "token:"+token,
@@ -408,19 +415,19 @@ func TestSessionsEndWithTheAccount(t *testing.T) {
 	if w, _ := ts.do("DELETE", AccountsURI+"/op", "admin", ""); w.Code != http.StatusNoContent {
 		t.Fatalf("delete: status %d", w.Code)
 	}
-	must(t, ts.s.accounts.Create("op", pw, Administrator))
+	must(t, ts.acc().Create("op", pw, Administrator))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session of a deleted account that was created again: status %d", w.Code)
 	}
 	token, _ = ts.login("viewer", pw)
-	must(t, ts.s.accounts.SetPassword("viewer", "set through the API"))
+	must(t, ts.acc().SetPassword("viewer", "set through the API"))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session after a password change through the API: status %d", w.Code)
 	}
 	// A role change keeps the session, with the new role.
 	token, _ = ts.login("op", pw)
 	ro := ReadOnly
-	must(t, ts.s.accounts.Update("op", &ro, nil))
+	must(t, ts.acc().Update("op", &ro, nil))
 	if w, _ := ts.do("POST", "/redfish/v1/UpdateService/upload", "token:"+token, "{}"); w.Code != http.StatusForbidden {
 		t.Errorf("session after a demotion: status %d, want 403", w.Code)
 	}
@@ -429,7 +436,7 @@ func TestSessionsEndWithTheAccount(t *testing.T) {
 func TestDisabledCertificate(t *testing.T) {
 	ts := newTestService(t)
 	off := false
-	must(t, ts.s.accounts.Update("op", nil, &off))
+	must(t, ts.acc().Update("op", nil, &off))
 	r := httptest.NewRequest(http.MethodGet, "/redfish/v1/Chassis", nil)
 	r.TLS = &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{{Subject: pkix.Name{CommonName: "op"}}}}}
 	w := httptest.NewRecorder()
@@ -441,9 +448,9 @@ func TestDisabledCertificate(t *testing.T) {
 
 func TestBusyLogin(t *testing.T) {
 	ts := newTestService(t)
-	ts.s.accounts.verifyWait = 10 * time.Millisecond
+	ts.acc().verifyWait = 10 * time.Millisecond
 	for range verifySlots {
-		ts.s.accounts.slots <- struct{}{}
+		ts.acc().slots <- struct{}{}
 	}
 	w, _ := ts.do("POST", SessionsURI, "", `{"UserName":"viewer","Password":"`+pw+`"}`)
 	if w.Code != http.StatusServiceUnavailable || w.Header().Get("Retry-After") == "" {
@@ -525,8 +532,8 @@ func TestDisableEndsSessions(t *testing.T) {
 	ts := newTestService(t)
 	token, _ := ts.login("op", pw)
 	off, on := false, true
-	must(t, ts.s.accounts.Update("op", nil, &off))
-	must(t, ts.s.accounts.Update("op", nil, &on))
+	must(t, ts.acc().Update("op", nil, &off))
+	must(t, ts.acc().Update("op", nil, &on))
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("session after disable and enable: status %d", w.Code)
 	}
@@ -562,12 +569,13 @@ func TestCrossOriginAllowed(t *testing.T) {
 func TestRebindAfterStaleRequest(t *testing.T) {
 	ts := newTestService(t)
 	token, id := ts.login("op", pw)
-	old, _ := ts.s.accounts.Get("op")
+	old, _ := ts.s.Accounts().Get("op")
 	newPW := "a new long password"
-	prev, acc, err := ts.s.accounts.change("op", nil, nil, &newPW, false, nil)
+	before, acc, err := ts.acc().change("op", AccountChange{Password: &newPW}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	prev := before.Generation
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("before the rebind: status %d", w.Code)
 	}
@@ -583,13 +591,14 @@ func TestRebindAfterStaleRequest(t *testing.T) {
 func TestRevokedSessionStaysRevoked(t *testing.T) {
 	ts := newTestService(t)
 	token, id := ts.login("op", pw)
-	authenticated, _ := ts.s.accounts.Get("op")
-	must(t, ts.s.accounts.SetPassword("op", "reset by an administrator")) // revokes the session
+	authenticated, _ := ts.s.Accounts().Get("op")
+	must(t, ts.acc().SetPassword("op", "reset by an administrator")) // revokes the session
 	newPW := "a new long password"
-	prev, acc, err := ts.s.accounts.change("op", nil, nil, &newPW, false, nil)
+	before, acc, err := ts.acc().change("op", AccountChange{Password: &newPW}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	prev := before.Generation
 	ts.s.keepOwnSession(prev, acc, Principal{Account: authenticated, SessionID: id})
 	if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("revoked session: status %d", w.Code)
@@ -601,15 +610,15 @@ func TestRevokedSessionStaysRevoked(t *testing.T) {
 func TestStaleSessionsFreeRoom(t *testing.T) {
 	ts := newTestService(t)
 	ts.s.MaxSessions = 4 // one per account
-	must(t, ts.s.accounts.Create("u4", pw, ReadOnly))
-	must(t, ts.s.accounts.Create("u5", pw, ReadOnly))
+	must(t, ts.acc().Create("u4", pw, ReadOnly))
+	must(t, ts.acc().Create("u5", pw, ReadOnly))
 	for _, u := range []string{"admin", "op", "viewer", "u4"} {
 		ts.login(u, pw)
 	}
 	if w, _ := ts.do("POST", SessionsURI, "", `{"UserName":"u5","Password":"`+pw+`"}`); w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("fifth session: status %d, want 503", w.Code)
 	}
-	must(t, ts.s.accounts.SetPassword("viewer", "another long password"))
+	must(t, ts.acc().SetPassword("viewer", "another long password"))
 	ts.login("u5", pw)
 }
 
@@ -621,7 +630,7 @@ func TestPolicyPatchesDoNotUndoEachOther(t *testing.T) {
 	var mu sync.Mutex
 	var bad []string
 	lastTimeout, unadvertised := 0, false
-	ts.s.accounts.storage = savingFunc(func(data []byte) {
+	ts.acc().storage = savingFunc(func(data []byte) {
 		mu.Lock()
 		defer mu.Unlock()
 		var timeout int
@@ -671,8 +680,8 @@ func (f savingFunc) Save(data []byte) error { f(data); return nil }
 func TestBusyPasswordChange(t *testing.T) {
 	ts := newTestService(t)
 	token, _ := ts.login("op", pw)
-	ts.s.accounts.verifyWait = 10 * time.Millisecond
-	release := fillSlots(ts.s.accounts)
+	ts.acc().verifyWait = 10 * time.Millisecond
+	release := fillSlots(ts.acc())
 	defer release()
 	if w, _ := ts.do("PATCH", AccountsURI+"/op", "token:"+token, `{"Password":"a new long password"}`); w.Code != http.StatusServiceUnavailable {
 		t.Errorf("password change while busy: status %d, want 503", w.Code)
@@ -699,8 +708,8 @@ func TestPolicyPatchBounds(t *testing.T) {
 func TestBusyChangePasswordAction(t *testing.T) {
 	ts := newTestService(t)
 	token, _ := ts.login("op", pw)
-	ts.s.accounts.verifyWait = 10 * time.Millisecond
-	release := fillSlots(ts.s.accounts)
+	ts.acc().verifyWait = 10 * time.Millisecond
+	release := fillSlots(ts.acc())
 	defer release()
 	w, _ := ts.do("POST", AccountsURI+"/op/Actions/ManagerAccount.ChangePassword", "token:"+token,
 		`{"NewPassword":"a new long password","SessionAccountPassword":"not the right one"}`)
@@ -715,8 +724,8 @@ func TestBusyChangePasswordAction(t *testing.T) {
 func TestOwnPasswordChangeKeepsSession(t *testing.T) {
 	ts := newTestService(t)
 	ts.s.MaxSessions = 4
-	must(t, ts.s.accounts.Create("u4", pw, ReadOnly))
-	must(t, ts.s.accounts.Create("u5", pw, ReadOnly))
+	must(t, ts.acc().Create("u4", pw, ReadOnly))
+	must(t, ts.acc().Create("u5", pw, ReadOnly))
 	token, _ := ts.login("op", pw)
 	for _, u := range []string{"admin", "viewer", "u4"} {
 		ts.login(u, pw)
@@ -741,8 +750,8 @@ func TestOwnPasswordChangeKeepsSession(t *testing.T) {
 		{"POST", AccountsURI + "/op/Actions/ManagerAccount.ChangePassword", `{"NewPassword":"another long password","SessionAccountPassword":"a new long password"}`},
 	} {
 		ran := false
-		ts.s.accounts.probe.beforeRebind = func() {
-			ts.s.accounts.probe.beforeRebind = nil
+		ts.acc().probe.beforeRebind = func() {
+			ts.acc().probe.beforeRebind = nil
 			ran = true
 			logins[i]()
 		}
@@ -783,20 +792,20 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 		{"PATCH", AccountsURI + "/op", `{"Password":"a new long password"}`},
 		{"POST", AccountsURI + "/op/Actions/ManagerAccount.ChangePassword", `{"NewPassword":"a new long password","SessionAccountPassword":"` + pw + `"}`},
 	} {
-		must(t, ts.s.accounts.SetPassword("op", pw))
+		must(t, ts.acc().SetPassword("op", pw))
 		token, _ := ts.login("op", pw)
 		// Not a PATCH of the account: PATCHes of accounts run one at a
 		// time.
-		ts.s.accounts.probe.beforeChange = func() {
-			ts.s.accounts.probe.beforeChange = nil
-			if err := ts.s.accounts.SetPassword("op", reset); err != nil {
+		ts.acc().probe.beforeChange = func() {
+			ts.acc().probe.beforeChange = nil
+			if err := ts.acc().SetPassword("op", reset); err != nil {
 				t.Fatalf("reset: %v", err)
 			}
 		}
 		if w, _ := ts.do(req.method, req.uri, "token:"+token, req.body); w.Code != http.StatusConflict {
 			t.Errorf("%s %s after a reset: status %d, want 409", req.method, req.uri, w.Code)
 		}
-		if _, err := ts.s.accounts.Authenticate("op", reset); err != nil {
+		if _, err := ts.acc().Authenticate("op", reset); err != nil {
 			t.Errorf("%s %s: the reset password was replaced", req.method, req.uri)
 		}
 		if w, _ := ts.do("GET", "/redfish/v1/Chassis", "token:"+token, ""); w.Code != http.StatusUnauthorized {
@@ -805,22 +814,22 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 	}
 
 	// A session authenticated before the reset proves the new password.
-	must(t, ts.s.accounts.SetPassword("op", pw))
-	acc, _ := ts.s.accounts.Get("op")
-	must(t, ts.s.accounts.SetPassword("op", reset))
+	must(t, ts.acc().SetPassword("op", pw))
+	acc, _ := ts.s.Accounts().Get("op")
+	must(t, ts.acc().SetPassword("op", reset))
 	mux := http.NewServeMux()
 	ts.s.Register(mux)
 	r := httptest.NewRequest(http.MethodPost, AccountsURI+"/op/Actions/ManagerAccount.ChangePassword",
 		strings.NewReader(`{"NewPassword":"a new long password","SessionAccountPassword":"`+reset+`"}`))
 	r = r.WithContext(context.WithValue(r.Context(), principalKey{}, Principal{Account: acc}))
 	w := httptest.NewRecorder()
-	ts.s.accounts.probe.beforeChange = func() { t.Error("the new password was hashed after a superseded proof") }
+	ts.acc().probe.beforeChange = func() { t.Error("the new password was hashed after a superseded proof") }
 	mux.ServeHTTP(w, r)
-	ts.s.accounts.probe.beforeChange = nil
+	ts.acc().probe.beforeChange = nil
 	if w.Code != http.StatusConflict {
 		t.Errorf("proof with a password set after the request was authenticated: status %d, want 409", w.Code)
 	}
-	if _, err := ts.s.accounts.Authenticate("op", reset); err != nil {
+	if _, err := ts.acc().Authenticate("op", reset); err != nil {
 		t.Error("the reset password was replaced")
 	}
 }
@@ -830,17 +839,17 @@ func TestOwnPasswordChangeAfterReset(t *testing.T) {
 // refused with 409 and changes nothing.
 func TestSupersededAdministrator(t *testing.T) {
 	ts := newTestService(t)
-	if err := ts.s.accounts.Create("boss", pw, Administrator); err != nil {
+	if err := ts.acc().Create("boss", pw, Administrator); err != nil {
 		t.Fatal(err)
 	}
-	stale, _ := ts.s.accounts.Get("boss")
-	if err := ts.s.accounts.SetPassword("boss", "another long password"); err != nil {
+	stale, _ := ts.s.Accounts().Get("boss")
+	if err := ts.acc().SetPassword("boss", "another long password"); err != nil {
 		t.Fatal(err)
 	}
-	for i := range ts.s.accounts.Policy().LockoutThreshold {
-		_, _ = ts.s.accounts.Authenticate("op", fmt.Sprint("wrong ", i))
+	for i := range ts.acc().Policy().LockoutThreshold {
+		_, _ = ts.acc().Authenticate("op", fmt.Sprint("wrong ", i))
 	}
-	if !ts.s.accounts.Locked("op") {
+	if !ts.acc().Locked("op") {
 		t.Fatal("op is not locked")
 	}
 	mux := http.NewServeMux()
@@ -859,13 +868,13 @@ func TestSupersededAdministrator(t *testing.T) {
 			t.Errorf("%s %s: status %d, want 409", req.method, req.uri, w.Code)
 		}
 	}
-	if _, ok := ts.s.accounts.Get("new"); ok {
+	if _, ok := ts.s.Accounts().Get("new"); ok {
 		t.Error("the account was created")
 	}
-	if _, ok := ts.s.accounts.Get("viewer"); !ok {
+	if _, ok := ts.s.Accounts().Get("viewer"); !ok {
 		t.Error("the account was deleted")
 	}
-	if acc, _ := ts.s.accounts.Get("op"); !ts.s.accounts.Locked("op") || acc.RoleID != Operator {
+	if acc, _ := ts.s.Accounts().Get("op"); !ts.acc().Locked("op") || acc.RoleID != Operator {
 		t.Error("op was changed")
 	}
 }
@@ -876,20 +885,20 @@ func TestSupersededAdministrator(t *testing.T) {
 func TestOwnPasswordAndUnlock(t *testing.T) {
 	ts := newTestService(t)
 	token, _ := ts.login("admin", pw)
-	for i := range ts.s.accounts.Policy().LockoutThreshold {
-		_, _ = ts.s.accounts.Authenticate("admin", fmt.Sprint("wrong ", i))
+	for i := range ts.acc().Policy().LockoutThreshold {
+		_, _ = ts.acc().Authenticate("admin", fmt.Sprint("wrong ", i))
 	}
-	if !ts.s.accounts.Locked("admin") {
+	if !ts.acc().Locked("admin") {
 		t.Fatal("admin is not locked")
 	}
 	newPW := "a new long password"
 	if w, _ := ts.do("PATCH", AccountsURI+"/admin", "token:"+token, `{"Password":"`+newPW+`","Locked":false}`); w.Code != http.StatusOK {
 		t.Fatalf("PATCH: status %d, want 200", w.Code)
 	}
-	if ts.s.accounts.Locked("admin") {
+	if ts.acc().Locked("admin") {
 		t.Error("admin is still locked")
 	}
-	if _, err := ts.s.accounts.Authenticate("admin", newPW); err != nil {
+	if _, err := ts.acc().Authenticate("admin", newPW); err != nil {
 		t.Errorf("new password: %v", err)
 	}
 }

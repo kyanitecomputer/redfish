@@ -64,7 +64,7 @@ func (s *Service) PatchSessionService(ctx context.Context, patch *gen.SessionSer
 		if v < 0 || v > maxSetting {
 			return nil, badProperty("SessionTimeout must be between 30 and 86400 seconds.")
 		}
-		if err := s.accounts.UpdatePolicy(func(p *Policy) { p.SessionTimeout = time.Duration(v) * time.Second }); err != nil {
+		if err := s.accounts.ChangePolicy(ctx, func(p *Policy) { p.SessionTimeout = time.Duration(v) * time.Second }); err != nil {
 			return nil, err
 		}
 	}
@@ -123,7 +123,7 @@ func (s *Service) serveCreateSession(w http.ResponseWriter, r *http.Request, _ s
 			"The properties UserName and Password are required to create a session.")
 		return
 	}
-	acc, err := s.accounts.Authenticate(*c.UserName, *c.Password)
+	acc, err := s.accounts.Login(r.Context(), *c.UserName, *c.Password)
 	if err != nil {
 		s.loginFailed(w, err)
 		return
@@ -141,7 +141,11 @@ func (s *Service) serveCreateSession(w http.ResponseWriter, r *http.Request, _ s
 	}
 	w.Header().Set("X-Auth-Token", token)
 	w.Header().Set("Cache-Control", "no-store")
-	server.WriteCreated(w, SessionsURI+"/"+sess.id, s.sessionResource(sess))
+	res := server.Resource(s.sessionResource(sess))
+	if acc.PasswordChangeRequired {
+		res = rawResource(odata.WithExtendedInfo(res.Bytes(), passwordChangeRequired(acc.UserName)))
+	}
+	server.WriteCreated(w, SessionsURI+"/"+sess.id, res)
 }
 
 // serveDeleteSession logs out: it ends the session.
@@ -218,7 +222,7 @@ func (s *Service) PatchAccountService(ctx context.Context, p server.Params, patc
 	}
 	// Applied to the current policy in one step, so that a concurrent PATCH
 	// of the SessionService is not undone.
-	err := s.accounts.UpdatePolicy(func(pol *Policy) {
+	err := s.accounts.ChangePolicy(ctx, func(pol *Policy) {
 		setInt(&pol.MinPasswordLength, patch.MinPasswordLength)
 		setInt(&pol.MaxPasswordLength, patch.MaxPasswordLength)
 		setInt(&pol.LockoutThreshold, patch.AccountLockoutThreshold)
@@ -241,7 +245,7 @@ func (s *Service) ListManagerAccount(_ context.Context, p server.Params) ([]stri
 	}
 	ids := []string{}
 	for _, acc := range s.accounts.List() {
-		ids = append(ids, AccountsURI+"/"+acc.UserName)
+		ids = append(ids, accountURI(acc.UserName))
 	}
 	return ids, nil
 }
@@ -259,7 +263,7 @@ func (s *Service) GetManagerAccount(_ context.Context, p server.Params) (*gen.Ma
 }
 
 func (s *Service) accountResource(acc Account) *gen.ManagerAccount {
-	uri := AccountsURI + "/" + acc.UserName
+	uri := accountURI(acc.UserName)
 	return &gen.ManagerAccount{
 		ODataID:                uri,
 		Id:                     acc.UserName,
@@ -268,7 +272,7 @@ func (s *Service) accountResource(acc Account) *gen.ManagerAccount {
 		RoleId:                 acc.RoleID,
 		Enabled:                new(acc.Enabled),
 		Locked:                 new(s.accounts.Locked(acc.UserName)),
-		PasswordChangeRequired: new(false),
+		PasswordChangeRequired: new(acc.PasswordChangeRequired),
 		AccountTypes:           []gen.ManagerAccountAccountTypes{gen.ManagerAccountAccountTypesRedfish},
 		Links:                  &gen.ManagerAccountLinks{Role: odata.Link(RolesURI + "/" + acc.RoleID)},
 		Actions: &gen.ManagerAccountActions{
@@ -297,7 +301,6 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 	}{
 		{"UserName", patch.UserName != nil && *patch.UserName != name},
 		{"Locked", patch.Locked != nil && *patch.Locked},
-		{"PasswordChangeRequired", patch.PasswordChangeRequired != nil && *patch.PasswordChangeRequired},
 		{"PasswordExpiration", patch.PasswordExpiration != nil},
 		{"StrictAccountTypes", patch.StrictAccountTypes != nil},
 		{"AccountExpiration", patch.AccountExpiration != nil},
@@ -310,21 +313,28 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 		}
 	}
 	pr, _ := PrincipalFrom(ctx)
-	if !pr.Account.Has(ConfigureUsers) && (patch.RoleId != nil || patch.Enabled != nil || patch.Locked != nil) {
+	if !pr.Account.Has(ConfigureUsers) && (patch.RoleId != nil || patch.Enabled != nil || patch.Locked != nil || patch.PasswordChangeRequired != nil) {
 		return nil, errInsufficient
+	}
+	if pr.Account.PasswordChangeRequired &&
+		(patch.RoleId != nil || patch.Enabled != nil || patch.Locked != nil || patch.PasswordChangeRequired != nil) {
+		return nil, errChangeRequired(pr.Account.UserName)
 	}
 	// One change, so that an unlock is not refused as superseded by the
 	// password the same request gave the principal's own account.
-	if patch.RoleId != nil || patch.Enabled != nil || patch.Password != nil || patch.Locked != nil {
+	if patch.RoleId != nil || patch.Enabled != nil || patch.Password != nil || patch.Locked != nil || patch.PasswordChangeRequired != nil {
 		if patch.Password != nil {
 			defer s.holdOwnSession(name, pr)()
 		}
-		prev, acc, err := s.accounts.change(name, patch.RoleId, patch.Enabled, patch.Password, patch.Locked != nil, pr.by())
+		before, acc, err := s.accounts.ChangeAccount(ctx, name, AccountChange{
+			RoleID: patch.RoleId, Enabled: patch.Enabled, Password: patch.Password,
+			PasswordChangeRequired: patch.PasswordChangeRequired, Unlock: patch.Locked != nil,
+		})
 		if err != nil {
 			return nil, err
 		}
 		if patch.Password != nil {
-			s.keepOwnSession(prev, acc, pr)
+			s.keepOwnSession(before.Generation, acc, pr)
 		}
 	}
 	return s.GetManagerAccount(ctx, p)
@@ -338,7 +348,9 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 // authenticated pr has ended too. (change refuses such a change when given
 // the principal, so this only guards callers that do not give it.)
 func (s *Service) keepOwnSession(prev uint64, acc Account, pr Principal) {
-	s.accounts.probe.rebind()
+	if a, ok := s.accounts.(*Accounts); ok {
+		a.probe.rebind()
+	}
 	if acc.Enabled && acc.UserName == pr.Account.UserName && pr.SessionID != "" && prev == pr.Account.Generation {
 		s.sessions.rebind(pr.SessionID, prev, acc.Generation)
 	}
@@ -383,23 +395,33 @@ func (s *Service) ChangePasswordManagerAccount(ctx context.Context, p server.Par
 	pr, _ := PrincipalFrom(ctx)
 	// The password must be that of the account as the request was
 	// authenticated, not one set since.
-	if acc, err := s.accounts.Authenticate(pr.Account.UserName, *params.SessionAccountPassword); errors.Is(err, ErrBusy) {
-		return nil, err
-	} else if err != nil {
+	acc, err := s.accounts.Login(ctx, pr.Account.UserName, *params.SessionAccountPassword)
+	if te, ok := errors.AsType[*ThrottledError](err); ok {
+		return nil, &server.Error{
+			Status:     http.StatusServiceUnavailable,
+			MessageID:  odata.MsgServiceTemporarilyUnavailable,
+			Message:    "The service is temporarily unavailable. The password was not checked, as wrong ones were sent before; retry later.",
+			RetryAfter: te.RetryAfter,
+		}
+	}
+	switch {
+	case errors.Is(err, errLogin):
 		return nil, &server.Error{
 			Status:    http.StatusBadRequest,
 			MessageID: odata.MsgActionParameterValueFormatError,
 			Message:   "The value for the parameter SessionAccountPassword is not the password of the account of the session.",
 		}
-	} else if acc.Generation != pr.Account.Generation {
+	case err != nil:
+		return nil, err
+	case acc.Generation != pr.Account.Generation:
 		return nil, errSuperseded
 	}
 	defer s.holdOwnSession(name, pr)()
-	prev, acc, err := s.accounts.change(name, nil, nil, params.NewPassword, false, pr.by())
+	before, acc, err := s.accounts.ChangeAccount(ctx, name, AccountChange{Password: params.NewPassword})
 	if err != nil {
 		return nil, err
 	}
-	s.keepOwnSession(prev, acc, pr)
+	s.keepOwnSession(before.Generation, acc, pr)
 	return nil, nil
 }
 
@@ -416,29 +438,27 @@ func (s *Service) serveCreateAccount(w http.ResponseWriter, r *http.Request, _ s
 			"The properties UserName, Password and RoleId are required to create an account.")
 		return
 	}
-	switch {
-	case c.Locked != nil && *c.Locked:
+	if c.Locked != nil && *c.Locked {
 		server.WriteErr(w, server.NotWritable("Locked"))
 		return
-	case c.PasswordChangeRequired != nil && *c.PasswordChangeRequired:
-		server.WriteErr(w, server.NotWritable("PasswordChangeRequired"))
-		return
 	}
-	pr, _ := PrincipalFrom(r.Context())
-	if err := s.accounts.create(*c.UserName, *c.Password, *c.RoleId, c.Enabled == nil || *c.Enabled, pr.by()); err != nil {
+	req := NewAccount{
+		UserName: *c.UserName, Password: *c.Password, RoleID: *c.RoleId,
+		Disabled: c.Enabled != nil && !*c.Enabled, PasswordChangeRequired: c.PasswordChangeRequired,
+	}
+	if err := s.accounts.CreateAccount(r.Context(), req); err != nil {
 		server.WriteErr(w, err)
 		return
 	}
 	acc, _ := s.accounts.Get(*c.UserName)
-	server.WriteCreated(w, AccountsURI+"/"+acc.UserName, s.accountResource(acc))
+	server.WriteCreated(w, accountURI(acc.UserName), s.accountResource(acc))
 }
 
 // serveDeleteAccount deletes an account and ends its sessions; 409 if the
 // principal's account changed since the request was authenticated.
 func (s *Service) serveDeleteAccount(w http.ResponseWriter, r *http.Request, p server.Params) {
 	name := p.Get("ManagerAccountId")
-	pr, _ := PrincipalFrom(r.Context())
-	if err := s.accounts.delete(name, pr.by()); err != nil {
+	if err := s.accounts.DeleteAccount(r.Context(), name); err != nil {
 		server.WriteErr(w, err)
 		return
 	}
@@ -509,3 +529,8 @@ func readBody(w http.ResponseWriter, r *http.Request, parse func([]byte) error) 
 	}
 	return true
 }
+
+// rawResource is a resource that is already encoded.
+type rawResource []byte
+
+func (r rawResource) Bytes() []byte { return r }

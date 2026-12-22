@@ -3,6 +3,7 @@ package auth
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
@@ -222,9 +223,10 @@ const (
 // too long for a slot to hash the password, as too many arrived at once. It
 // is a *server.Error with status 503.
 var ErrBusy error = &server.Error{
-	Status:    http.StatusServiceUnavailable,
-	MessageID: odata.MsgServiceTemporarilyUnavailable,
-	Message:   "The service is temporarily unavailable: too many logins or password changes at once. Retry later.",
+	Status:     http.StatusServiceUnavailable,
+	MessageID:  odata.MsgServiceTemporarilyUnavailable,
+	Message:    "The service is temporarily unavailable: too many logins or password changes at once. Retry later.",
+	RetryAfter: time.Second,
 }
 
 // errLogin is the error of every failed login, whatever the reason, so that
@@ -252,6 +254,12 @@ type Accounts struct {
 	// were made with. It has no effect with a Hasher of NewAccountsWith. Set
 	// it before using the Accounts.
 	Iterations int
+	// RequireChange makes a password that someone other than its owner
+	// sets, for a new account or an old one, have to be changed by the owner:
+	// PasswordChangeRequired. Only changes that come with a Principal count,
+	// such as those of requests; Create, SetPassword and Change are the
+	// device's own. Set it before using the Accounts.
+	RequireChange bool
 
 	storage Storage
 	hash    Hasher // nil for PBKDF2 with Iterations
@@ -434,11 +442,12 @@ func (a *Accounts) superseded(by *Account) bool {
 // '.', '_' and '-', starting with a letter or digit, as it is also the Id of
 // the account's resource.
 func (a *Accounts) Create(name, password, role string) error {
-	return a.create(name, password, role, true, nil)
+	return a.create(NewAccount{UserName: name, Password: password, RoleID: role}, nil)
 }
 
 // create is Create, failing with errSuperseded as change does.
-func (a *Accounts) create(name, password, role string, enabled bool, by *Account) error {
+func (a *Accounts) create(req NewAccount, by *Account) error {
+	name, password, role := req.UserName, req.Password, req.RoleID
 	if err := checkName(name); err != nil {
 		return err
 	}
@@ -464,7 +473,11 @@ func (a *Accounts) create(name, password, role string, enabled bool, by *Account
 	if err := checkPassword(a.policy, password); err != nil {
 		return err
 	}
-	acc := &account{UserName: name, RoleID: role, Enabled: enabled, Generation: newGen(), hash: h}
+	acc := &account{UserName: name, RoleID: role, Enabled: !req.Disabled, Generation: newGen(), hash: h}
+	acc.PasswordChangeRequired = a.RequireChange && by != nil
+	if req.PasswordChangeRequired != nil {
+		acc.PasswordChangeRequired = *req.PasswordChangeRequired
+	}
 	return a.commit(append(slices.Clone(a.list), acc), a.policy)
 }
 
@@ -484,79 +497,94 @@ func (a *Accounts) Update(name string, role *string, enabled *bool) error {
 // Administrator stays one. A new password is hashed in one of the slots that
 // logins use, so Change fails with ErrBusy when too many wait for one.
 func (a *Accounts) Change(name string, role *string, enabled *bool, password *string) error {
-	_, _, err := a.change(name, role, enabled, password, false, nil)
+	_, _, err := a.change(name, AccountChange{RoleID: role, Enabled: enabled, Password: password}, nil)
 	return err
 }
 
-// change is Change, returning the generation of the account before the
-// change and the account as changed; with unlock, it also forgets the failed
-// logins with the name, as Unlock, in the same step. If by is not nil, it
-// is the account the change was authorized with, as it was then: the change
-// fails with errSuperseded, changing nothing, unless that account still
-// exists with the same generation and role when the change is saved
-// (disabling an account gives it a new generation).
-func (a *Accounts) change(name string, role *string, enabled *bool, password *string, unlock bool, by *Account) (uint64, Account, error) {
-	if role != nil && privileges(*role) == nil {
-		return 0, Account{}, badRole(*role)
+// change is Change for an AccountChange, returning the account as it was
+// and as it is. If by is not nil, it is the account the change was authorized
+// with, as it was then: the change fails with errSuperseded, changing
+// nothing, unless that account still exists with the same generation and
+// role when the change is saved (disabling an account gives it a new
+// generation).
+func (a *Accounts) change(name string, req AccountChange, by *Account) (before, after Account, err error) {
+	if req.RoleID != nil && privileges(*req.RoleID) == nil {
+		return Account{}, Account{}, badRole(*req.RoleID)
 	}
 	var h string
-	if password != nil {
-		if err := checkPassword(a.Policy(), *password); err != nil {
-			return 0, Account{}, err
+	own := by != nil && by.UserName == name
+	var compared, same bool
+	if req.Password != nil {
+		if err := checkPassword(a.Policy(), *req.Password); err != nil {
+			return Account{}, Account{}, err
 		}
-		var err error
-		if h, err = a.hashPassword(*password); err != nil {
-			return 0, Account{}, err
+		if own {
+			if compared, same, err = a.samePassword(name, *req.Password); err != nil {
+				return Account{}, Account{}, err
+			}
+		}
+		if h, err = a.hashPassword(*req.Password); err != nil {
+			return Account{}, Account{}, err
 		}
 	}
 	a.probe.change()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.superseded(by) {
-		return 0, Account{}, errSuperseded
+		return Account{}, Account{}, errSuperseded
 	}
 	i := slices.IndexFunc(a.list, func(acc *account) bool { return acc.UserName == name })
 	if i < 0 {
-		return 0, Account{}, errNoAccount(name)
+		return Account{}, Account{}, errNoAccount(name)
 	}
-	if password != nil {
+	if req.Password != nil {
 		// The policy may have changed while the password was hashed.
-		if err := checkPassword(a.policy, *password); err != nil {
-			return 0, Account{}, err
+		if err := checkPassword(a.policy, *req.Password); err != nil {
+			return Account{}, Account{}, err
 		}
 	}
-	prev := a.list[i].Generation
-	acc := *a.list[i]
-	if role != nil {
-		acc.RoleID = *role
+	old := a.list[i].Account
+	if own && old.PasswordChangeRequired {
+		switch {
+		case req.Password == nil && req.PasswordChangeRequired != nil && !*req.PasswordChangeRequired:
+			return Account{}, Account{}, errChangeRequired(name)
+		case req.Password != nil && !compared: // the flag was set meanwhile
+			return Account{}, Account{}, errSuperseded
+		case req.Password != nil && same:
+			return Account{}, Account{}, SamePassword()
+		}
 	}
-	if enabled != nil {
-		if acc.Enabled && !*enabled {
+	acc := *a.list[i]
+	if req.RoleID != nil {
+		acc.RoleID = *req.RoleID
+	}
+	if req.Enabled != nil {
+		if acc.Enabled && !*req.Enabled {
 			acc.Generation = newGen()
 		}
-		acc.Enabled = *enabled
+		acc.Enabled = *req.Enabled
 	}
-	if password != nil {
+	if req.Password != nil {
 		acc.hash, acc.Generation = h, newGen()
+		acc.PasswordChangeRequired = a.RequireChange && by != nil && by.UserName != name
+	}
+	if req.PasswordChangeRequired != nil {
+		acc.PasswordChangeRequired = *req.PasswordChangeRequired
 	}
 	list := slices.Clone(a.list)
 	list[i] = &acc
 	if adminCount(a.list) > 0 && adminCount(list) == 0 {
-		return 0, Account{}, &server.Error{
-			Status:    http.StatusBadRequest,
-			MessageID: odata.MsgGeneralError,
-			Message:   "The last enabled Administrator account cannot be disabled or given another role.",
-		}
+		return Account{}, Account{}, LastAdministrator(false)
 	}
-	if role != nil || enabled != nil || password != nil {
+	if acc.Account != old || acc.hash != a.list[i].hash {
 		if err := a.commit(list, a.policy); err != nil {
-			return 0, Account{}, err
+			return Account{}, Account{}, err
 		}
 	}
-	if unlock {
+	if req.Unlock {
 		delete(a.failures, name)
 	}
-	return prev, acc.Account, nil
+	return old, acc.Account, nil
 }
 
 // Delete removes the account named name, unless it is the last enabled
@@ -578,11 +606,7 @@ func (a *Accounts) delete(name string, by *Account) error {
 	}
 	list := slices.Delete(slices.Clone(a.list), i, i+1)
 	if adminCount(a.list) > 0 && adminCount(list) == 0 {
-		return &server.Error{
-			Status:    http.StatusBadRequest,
-			MessageID: odata.MsgResourceCannotBeDeleted,
-			Message:   "The last enabled Administrator account cannot be deleted.",
-		}
+		return LastAdministrator(true)
 	}
 	if err := a.commit(list, a.policy); err != nil {
 		return err
@@ -751,6 +775,22 @@ func (a *Accounts) Authenticate(name, password string) (Account, error) {
 	}
 	a.verified[key] = now.Add(verifiedTTL)
 	return cur.Account, nil
+}
+
+// samePassword compares password with the one of the account named name, if
+// that has to be changed: only then does it matter, and is it worth a hash.
+func (a *Accounts) samePassword(name, password string) (compared, same bool, err error) {
+	a.mu.Lock()
+	acc := a.find(name)
+	a.mu.Unlock()
+	if acc == nil || !acc.PasswordChangeRequired {
+		return false, false, nil
+	}
+	if err := a.acquire(); err != nil {
+		return false, false, err
+	}
+	defer a.release()
+	return true, a.hasher().Verify(acc.hash, password), nil
 }
 
 // hashPassword returns the hash of a new password, made in one of the slots
@@ -965,6 +1005,8 @@ func errNoAccount(name string) error {
 //	# redfish accounts
 //	policy MinPasswordLength 12
 //	account admin Administrator enabled $pbkdf2-sha256$600000$<salt>$<key>
+//
+// An account whose password must be changed has "change" after its hash.
 const header = "# redfish accounts"
 
 func format(list []*account, p Policy) []byte {
@@ -982,7 +1024,11 @@ func format(list []*account, p Policy) []byte {
 		if !acc.Enabled {
 			state = "disabled"
 		}
-		fmt.Fprintf(&b, "account %s %s %s %s\n", acc.UserName, acc.RoleID, state, acc.hash)
+		change := ""
+		if acc.PasswordChangeRequired {
+			change = " change"
+		}
+		fmt.Fprintf(&b, "account %s %s %s %s%s\n", acc.UserName, acc.RoleID, state, acc.hash, change)
 	}
 	return b.Bytes()
 }
@@ -1025,8 +1071,9 @@ func parse(data []byte, h Hasher) ([]*account, Policy, error) {
 			default:
 				return nil, p, bad("unknown setting")
 			}
-		case f[0] == "account" && len(f) == 5:
+		case f[0] == "account" && (len(f) == 5 || len(f) == 6 && f[5] == "change"):
 			acc := &account{UserName: f[1], RoleID: f[2], Enabled: f[3] == "enabled", Generation: newGen(), hash: f[4]}
+			acc.PasswordChangeRequired = len(f) == 6
 			_, _, hashOK := h.Inspect(acc.hash)
 			switch {
 			case checkName(acc.UserName) != nil:
@@ -1053,3 +1100,34 @@ func parse(data []byte, h Hasher) ([]*account, Policy, error) {
 	}
 	return list, p, nil
 }
+
+// ChangePolicy implements AccountStore.
+func (a *Accounts) ChangePolicy(_ context.Context, fn func(*Policy)) error {
+	return a.UpdatePolicy(fn)
+}
+
+// Login implements AccountStore: Authenticate, which does not need the source
+// of the request.
+func (a *Accounts) Login(_ context.Context, name, password string) (Account, error) {
+	return a.Authenticate(name, password)
+}
+
+// CreateAccount implements AccountStore.
+func (a *Accounts) CreateAccount(ctx context.Context, req NewAccount) error {
+	pr, _ := PrincipalFrom(ctx)
+	return a.create(req, pr.by())
+}
+
+// ChangeAccount implements AccountStore.
+func (a *Accounts) ChangeAccount(ctx context.Context, name string, req AccountChange) (before, after Account, err error) {
+	pr, _ := PrincipalFrom(ctx)
+	return a.change(name, req, pr.by())
+}
+
+// DeleteAccount implements AccountStore.
+func (a *Accounts) DeleteAccount(ctx context.Context, name string) error {
+	pr, _ := PrincipalFrom(ctx)
+	return a.delete(name, pr.by())
+}
+
+var _ AccountStore = (*Accounts)(nil)
