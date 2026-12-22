@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"src.kyanite.computer/redfish/odata"
 )
@@ -148,6 +149,8 @@ type Error struct {
 	Status    int    // HTTP status code
 	MessageID string // Redfish message identifier, e.g. odata.MsgGeneralError
 	Message   string // human-readable message
+	// RetryAfter, if not zero, is sent as Retry-After, in seconds rounded up.
+	RetryAfter time.Duration
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -161,10 +164,13 @@ func NotWritable(property string) *Error {
 	}
 }
 
-// WriteErr writes err as a Redfish error response, using the status and
-// message of an *Error in err's chain or a generic 500 otherwise.
+// WriteErr writes err as a Redfish error response, using the status, message
+// and Retry-After of an *Error in err's chain or a generic 500 otherwise.
 func WriteErr(w http.ResponseWriter, err error) {
 	if e, ok := errors.AsType[*Error](err); ok {
+		if e.RetryAfter > 0 {
+			w.Header().Set("Retry-After", strconv.FormatInt(int64((e.RetryAfter+time.Second-1)/time.Second), 10))
+		}
 		WriteError(w, e.Status, e.MessageID, e.Message)
 		return
 	}
