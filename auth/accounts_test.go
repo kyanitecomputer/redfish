@@ -1220,7 +1220,7 @@ func TestChangeByDemotedAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	enabled := false
-	if _, _, err := a.change("op", nil, &enabled, nil, false, &by); !errors.Is(err, errSuperseded) {
+	if _, _, err := a.change("op", AccountChange{Enabled: &enabled}, &by); !errors.Is(err, errSuperseded) {
 		t.Errorf("change by a demoted administrator: %v, want errSuperseded", err)
 	}
 	if acc, _ := a.Get("op"); !acc.Enabled {

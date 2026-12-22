@@ -28,7 +28,9 @@ package auth
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -65,18 +67,18 @@ type Service struct {
 	// DefaultPrivilege when nil.
 	Privilege func(r *http.Request) Privilege
 
-	accounts *Accounts
+	accounts AccountStore
 	sessions *sessions
 	now      func() time.Time
 }
 
 // New returns a Service for the accounts a.
-func New(a *Accounts) *Service {
+func New(a AccountStore) *Service {
 	return &Service{accounts: a, sessions: newSessions(), now: time.Now}
 }
 
 // Accounts returns the accounts of the service.
-func (s *Service) Accounts() *Accounts { return s.accounts }
+func (s *Service) Accounts() AccountStore { return s.accounts }
 
 // Principal is who a request authenticated as.
 type Principal struct {
@@ -87,6 +89,13 @@ type Principal struct {
 }
 
 type principalKey struct{}
+
+// WithPrincipal returns a context that PrincipalFrom gives p for, as
+// Service.Handler makes for the requests it authenticates. A test of an
+// AccountStore uses it to make a change as an account would.
+func WithPrincipal(ctx context.Context, p Principal) context.Context {
+	return context.WithValue(ctx, principalKey{}, p)
+}
 
 // PrincipalFrom returns the principal of a request that Service.Handler
 // authenticated.
@@ -100,6 +109,8 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 // and with 503 when too many logins with a password arrive at once.
 func (s *Service) Handler(next http.Handler) http.Handler {
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		r = r.WithContext(WithSource(r.Context(), host))
 		if public(r) {
 			next.ServeHTTP(w, r)
 			return
@@ -109,12 +120,16 @@ func (s *Service) Handler(next http.Handler) http.Handler {
 			s.loginFailed(w, err)
 			return
 		}
+		if p.Account.PasswordChangeRequired && !s.changingOwnPassword(r, p) {
+			server.WriteErr(w, errChangeRequired(p.Account.UserName))
+			return
+		}
 		if need := s.required(r, p); !p.Account.Has(need) {
 			server.WriteError(w, http.StatusForbidden, odata.MsgInsufficientPrivilege,
 				"There are insufficient privileges for the account or credentials associated with the current session to perform the requested operation.")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
+		next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
 	})
 	cop := s.CrossOrigin
 	if cop == nil {
@@ -125,6 +140,57 @@ func (s *Service) Handler(next http.Handler) http.Handler {
 			"The request was refused: a browser sent it from another origin.")
 	}))
 	return cop.Handler(h)
+}
+
+// passwordChangeRequired is the message of an account that must change its
+// password before anything else.
+func passwordChangeRequired(name string) odata.ExtendedInfo {
+	return odata.ExtendedInfo{
+		MessageID: odata.MsgPasswordChangeRequired,
+		Message: "The password of this account must be changed before access is granted. PATCH the Password property of the account located at '" +
+			accountURI(name) + "' or use its ChangePassword action.",
+		Severity:   "Critical",
+		Resolution: "Change the password of the account.",
+	}
+}
+
+// errChangeRequired is the error of what an account may not do before it has
+// changed its password: 403.
+func errChangeRequired(name string) error {
+	msg := passwordChangeRequired(name)
+	return &server.Error{Status: http.StatusForbidden, MessageID: msg.MessageID, Message: msg.Message}
+}
+
+// accountURI returns the URI of the account named name, which may have
+// characters that a URI path does not.
+func accountURI(name string) string { return AccountsURI + "/" + url.PathEscape(name) }
+
+// changingOwnPassword reports whether r is what an account whose password must
+// be changed may do: read its own account, change its password, and end its
+// own sessions. PatchManagerAccount refuses a PATCH of anything else.
+func (s *Service) changingOwnPassword(r *http.Request, p Principal) bool {
+	path := strings.TrimSuffix(r.URL.EscapedPath(), "/")
+	if rest, ok := strings.CutPrefix(path, AccountsURI+"/"); ok {
+		name, action, _ := strings.Cut(rest, "/")
+		if name, err := url.PathUnescape(name); err != nil || name != p.Account.UserName {
+			return false
+		}
+		switch r.Method {
+		case http.MethodGet, http.MethodHead, http.MethodPatch:
+			return action == ""
+		case http.MethodPost:
+			return action == "Actions/ManagerAccount.ChangePassword"
+		}
+		return false
+	}
+	id, ok := strings.CutPrefix(path, SessionsURI+"/")
+	return ok && r.Method == http.MethodDelete && s.ownSession(id, p)
+}
+
+// ownSession reports whether id is an open session of the account of p.
+func (s *Service) ownSession(id string, p Principal) bool {
+	sess, open := s.sessions.get(id, s.now(), s.accounts.Policy().SessionTimeout)
+	return open && sess.user == p.Account.UserName
 }
 
 // public reports whether r needs no authentication: the service root, the
@@ -171,7 +237,7 @@ func (s *Service) authenticate(r *http.Request) (Principal, error) {
 		if policy.BasicAuth == BasicDisabled {
 			return Principal{}, errLogin
 		}
-		acc, err := s.accounts.Authenticate(user, password)
+		acc, err := s.accounts.Login(r.Context(), user, password)
 		return Principal{Account: acc}, err
 	}
 	if r.TLS != nil && len(r.TLS.VerifiedChains) > 0 && len(r.TLS.VerifiedChains[0]) > 0 {
@@ -191,24 +257,29 @@ func (s *Service) current(user string, gen uint64) bool {
 	return ok && acc.Enabled && acc.Generation == gen
 }
 
-// loginFailed answers a request whose credentials failed: 503 for ErrBusy,
-// otherwise 401.
+// loginFailed answers a request that did not authenticate: 401 when the
+// credentials are wrong, or are not checked because of earlier failures. An
+// error of the store says nothing about the credentials and is answered as
+// what it is, 503 for ErrBusy and 500 for a failure.
 func (s *Service) loginFailed(w http.ResponseWriter, err error) {
-	if errors.Is(err, ErrBusy) {
-		w.Header().Set("Retry-After", "1")
-		server.WriteError(w, http.StatusServiceUnavailable, odata.MsgServiceTemporarilyUnavailable,
-			"The service is temporarily unavailable. Too many logins arrived at once; retry later.")
+	te, throttled := errors.AsType[*ThrottledError](err)
+	if !throttled && !errors.Is(err, errLogin) {
+		server.WriteErr(w, err)
 		return
 	}
-	s.unauthorized(w)
-}
-
-func (s *Service) unauthorized(w http.ResponseWriter) {
+	var retry time.Duration
+	if throttled {
+		retry = te.RetryAfter
+	}
 	if s.accounts.Policy().BasicAuth == BasicEnabled {
 		w.Header().Set("WWW-Authenticate", `Basic realm="Redfish", charset="UTF-8"`)
 	}
-	server.WriteError(w, http.StatusUnauthorized, odata.MsgNoValidSession,
-		"There is no valid session established with the implementation.")
+	server.WriteErr(w, &server.Error{
+		Status:     http.StatusUnauthorized,
+		MessageID:  odata.MsgNoValidSession,
+		Message:    "There is no valid session established with the implementation.",
+		RetryAfter: retry,
+	})
 }
 
 // required returns the privilege r needs. The account and session services
@@ -217,8 +288,9 @@ func (s *Service) unauthorized(w http.ResponseWriter) {
 func (s *Service) required(r *http.Request, p Principal) Privilege {
 	path := strings.TrimSuffix(r.URL.Path, "/")
 	read := r.Method == http.MethodGet || r.Method == http.MethodHead
-	if rest, ok := strings.CutPrefix(path, AccountsURI+"/"); ok {
+	if rest, ok := strings.CutPrefix(strings.TrimSuffix(r.URL.EscapedPath(), "/"), AccountsURI+"/"); ok {
 		name, action, _ := strings.Cut(rest, "/")
+		name, _ = url.PathUnescape(name)
 		self := name == p.Account.UserName
 		if self && (read || r.Method == http.MethodPatch || action == "Actions/ManagerAccount.ChangePassword") {
 			return ConfigureSelf
@@ -232,7 +304,7 @@ func (s *Service) required(r *http.Request, p Principal) Privilege {
 		return ConfigureUsers
 	}
 	if id, ok := strings.CutPrefix(path, SessionsURI+"/"); ok {
-		if sess, open := s.sessions.get(id, s.now(), s.accounts.Policy().SessionTimeout); open && sess.user == p.Account.UserName {
+		if s.ownSession(id, p) {
 			return Login
 		}
 		return ConfigureManager
