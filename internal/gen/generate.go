@@ -325,7 +325,7 @@ func writePatchCase(b *bytes.Buffer, f Field) {
 func writePatchHandler(b *bytes.Buffer, r *Resource, hasParams bool) {
 	fmt.Fprintf(b, "\tvar mu sync.Mutex\n")
 	fmt.Fprintf(b, "\tph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {\n")
-	fmt.Fprintf(b, "\t\tbody, err := server.ReadBody(r)\n\t\tif err != nil {\n\t\t\tserver.WriteErr(w, err)\n\t\t\treturn\n\t\t}\n")
+	fmt.Fprintf(b, "\t\tbody, err := server.ReadPatchBody(r)\n\t\tif err != nil {\n\t\t\tserver.WriteErr(w, err)\n\t\t\treturn\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tvar patch %sPatch\n", r.GoName)
 	fmt.Fprintf(b, "\t\tif err := patch.UnmarshalJSON(body); err != nil {\n")
 	fmt.Fprintf(b, "\t\t\tserver.BadRequest(w, odata.MsgMalformedJSON, \"The request body was not valid JSON.\")\n\t\t\treturn\n\t\t}\n")
@@ -335,11 +335,23 @@ func writePatchHandler(b *bytes.Buffer, r *Resource, hasParams bool) {
 	fmt.Fprintf(b, "\t\tif cur == nil {\n\t\t\tserver.NotFound(w, r)\n\t\t\treturn\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif cur.ODataID == \"\" {\n\t\t\tcur.ODataID = prm.Path()\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif !server.CheckIfMatch(r, cur.Bytes()) {\n\t\t\tserver.PreconditionFailed(w)\n\t\t\treturn\n\t\t}\n")
+	writable := r.WritableFields()
+	fmt.Fprintf(b, "\t\tignored, err := server.CheckPatch(body, []string{")
+	for _, f := range writable {
+		fmt.Fprintf(b, "%q, ", f.JSONName)
+	}
+	fmt.Fprintf(b, "}, []string{")
+	for _, f := range r.Fields {
+		if !slices.Contains(writable, f) {
+			fmt.Fprintf(b, "%q, ", f.JSONName)
+		}
+	}
+	fmt.Fprintf(b, "})\n\t\tif err != nil {\n\t\t\tserver.WriteErr(w, err)\n\t\t\treturn\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tupdated, err := p.Patch%s(r.Context()%s, &patch)\n", r.GoName, callArgs(hasParams))
-	fmt.Fprintf(b, "\t\tif err != nil {\n\t\t\tserver.WriteErr(w, err)\n\t\t\treturn\n\t\t}\n")
+	fmt.Fprintf(b, "\t\tif err != nil {\n\t\t\tserver.WritePatchErr(w, err, ignored)\n\t\t\treturn\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif updated == nil {\n\t\t\tserver.NotFound(w, r)\n\t\t\treturn\n\t\t}\n")
 	fmt.Fprintf(b, "\t\tif updated.ODataID == \"\" {\n\t\t\tupdated.ODataID = prm.Path()\n\t\t}\n")
-	fmt.Fprintf(b, "\t\tserver.WriteResource(w, updated)\n\t}\n")
+	fmt.Fprintf(b, "\t\tserver.WritePatched(w, updated, ignored)\n\t}\n")
 	writeRoutes(b, "http.MethodPatch", r.URIs, "", "ph")
 }
 

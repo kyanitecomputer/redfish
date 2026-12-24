@@ -406,6 +406,27 @@ func TestSelfPatchLimits(t *testing.T) {
 	}
 }
 
+// TestPatchMessages names in a 400 every property that was not updated: those
+// that the service refuses, and those that never reach it.
+func TestPatchMessages(t *testing.T) {
+	ts := newTestService(t)
+	for body, want := range map[string][]string{
+		`{"Enabled":true,"EmailAddress":"a@b","Foo":1}`: {"EmailAddress", "Foo"},
+		`{"Password":null}`:                             {"Password"},
+		`{"Password":null,"Foo":1}`:                     {"Password", "Foo"},
+	} {
+		w, _ := ts.do("PATCH", AccountsURI+"/op", "admin", body)
+		if got := strings.Count(w.Body.String(), `"MessageId"`); w.Code != http.StatusBadRequest || got != len(want) {
+			t.Errorf("PATCH %s: status %d with %d messages, want 400 with %d", body, w.Code, got, len(want))
+		}
+		for _, name := range want {
+			if !strings.Contains(w.Body.String(), "property "+name+" ") {
+				t.Errorf("PATCH %s: no message about %s: %s", body, name, w.Body)
+			}
+		}
+	}
+}
+
 // TestSessionsEndWithTheAccount checks that sessions end when their account
 // is deleted, even when one of that name is created again, or gets another
 // password through the Accounts API.
