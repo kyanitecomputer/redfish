@@ -87,15 +87,18 @@ func TestWriteActionResult(t *testing.T) {
 
 func TestReadBody(t *testing.T) {
 	for _, tt := range []struct {
+		read func(*http.Request) ([]byte, error)
 		size int
 		want int // status of the error, 0 for none
 	}{
-		{0, 0},
-		{maxBodyBytes, 0},
-		{maxBodyBytes + 1, http.StatusRequestEntityTooLarge},
+		{ReadBody, 0, 0},
+		{ReadBody, maxBodyBytes, 0},
+		{ReadBody, maxBodyBytes + 1, http.StatusRequestEntityTooLarge},
+		{ReadPatchBody, maxPatchBytes, 0},
+		{ReadPatchBody, maxPatchBytes + 1, http.StatusRequestEntityTooLarge},
 	} {
 		r := httptest.NewRequest(http.MethodPatch, "/", strings.NewReader(strings.Repeat(" ", tt.size)))
-		body, err := ReadBody(r)
+		body, err := tt.read(r)
 		got := 0
 		if e, ok := errors.AsType[*Error](err); ok {
 			got = e.Status

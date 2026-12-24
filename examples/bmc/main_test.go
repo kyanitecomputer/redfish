@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -234,6 +235,18 @@ func TestPatchChassis(t *testing.T) {
 	if m["Manufacturer"] != "Kyanite" {
 		t.Errorf("read-only Manufacturer changed: %v", m["Manufacturer"])
 	}
+	if info, _ := m["@Message.ExtendedInfo"].([]any); len(info) != 2 {
+		t.Errorf("%d messages about the two ignored properties: %v", len(info), info)
+	}
+	tag := resp.Header.Get("ETag")
+	resp, err = http.Get(srv.URL + "/redfish/v1/Chassis/1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if got := resp.Header.Get("ETag"); got != tag {
+		t.Errorf("ETag of the PATCH response %s, of the next GET %s", tag, got)
+	}
 }
 
 func TestPatchIfMatchMismatch(t *testing.T) {
@@ -260,6 +273,33 @@ func TestPatchMalformed(t *testing.T) {
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", resp.StatusCode)
+	}
+}
+
+// TestPatchUnknownNames sends as many unknown names as fit in a body: the
+// response must stay small.
+func TestPatchUnknownNames(t *testing.T) {
+	srv := newServer(t)
+	for _, tt := range []struct{ size, status int }{
+		{1 << 20, http.StatusRequestEntityTooLarge},
+		{60 << 10, http.StatusBadRequest},
+	} {
+		var body strings.Builder
+		body.WriteString(`{"x":0`)
+		for i := 0; body.Len() < tt.size-16; i++ {
+			fmt.Fprintf(&body, `,"%x":0`, i)
+		}
+		body.WriteString("}")
+		req, _ := http.NewRequest(http.MethodPatch, srv.URL+"/redfish/v1/Chassis/1", strings.NewReader(body.String()))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != tt.status || len(got) > 16<<10 {
+			t.Errorf("body of %d bytes: status %d with %d bytes, error %v, want %d", body.Len(), resp.StatusCode, len(got), err, tt.status)
+		}
 	}
 }
 

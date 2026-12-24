@@ -4879,7 +4879,7 @@ func RegisterSessionService(mux *http.ServeMux, p SessionServiceProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/SessionService", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -4907,9 +4907,14 @@ func RegisterSessionService(mux *http.ServeMux, p SessionServiceProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchSessionService(r.Context(), &patch)
+		ignored, err := server.CheckPatch(body, []string{"ServiceEnabled", "SessionTimeout", "AbsoluteSessionTimeout", "AbsoluteSessionTimeoutEnabled"}, []string{"Oem", "Id", "Description", "Name", "Status", "Actions", "Sessions"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchSessionService(r.Context(), &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -4919,7 +4924,7 @@ func RegisterSessionService(mux *http.ServeMux, p SessionServiceProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/SessionService", ph)
 }
@@ -5458,7 +5463,7 @@ func RegisterChassis(mux *http.ServeMux, p ChassisProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -5486,9 +5491,14 @@ func RegisterChassis(mux *http.ServeMux, p ChassisProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchChassis(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"AssetTag", "IndicatorLED", "EnvironmentalClass", "LocationIndicatorActive", "ReadyToRemove", "RackMountCapacityUnits", "RackUnits", "RackMountWidth", "RackMountDepthMm"}, []string{"Oem", "Id", "Description", "Name", "ChassisType", "Manufacturer", "Model", "SKU", "SerialNumber", "PartNumber", "Links", "Actions", "Status", "PowerState", "PhysicalSecurity", "Location", "HeightMm", "WidthMm", "DepthMm", "WeightKg", "UUID", "MaxPowerWatts", "MinPowerWatts", "Measurements", "SparePartNumber", "ElectricalSourceManagerURIs", "ElectricalSourceNames", "PoweredByParent", "ThermalManagedByParent", "ThermalDirection", "Version", "HotPluggable", "Replaceable", "Doors", "HeatingCoolingManagerURIs", "HeatingCoolingEquipmentNames", "HeightRackUnits", "ProductionDate", "LogServices", "Thermal", "Power", "NetworkAdapters", "Assembly", "PCIeSlots", "Sensors", "PCIeDevices", "MediaControllers", "Memory", "MemoryDomains", "Drives", "PowerSubsystem", "ThermalSubsystem", "EnvironmentMetrics", "Certificates", "Controls", "FabricAdapters", "TrustedComponents", "Processors", "LeakDetectors"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchChassis(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -5498,7 +5508,7 @@ func RegisterChassis(mux *http.ServeMux, p ChassisProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Chassis/{ChassisId}", ph)
 }
@@ -5982,7 +5992,7 @@ func RegisterComputerSystem(mux *http.ServeMux, p ComputerSystemProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/ResourceBlocks/{ResourceBlockId}/Systems/{ComputerSystemId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -6010,9 +6020,14 @@ func RegisterComputerSystem(mux *http.ServeMux, p ComputerSystemProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchComputerSystem(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"AssetTag", "HostName", "IndicatorLED", "PowerRestorePolicy", "LocationIndicatorActive", "PowerOnDelaySeconds", "PowerOffDelaySeconds", "PowerCycleDelaySeconds", "PowerMode"}, []string{"Oem", "Id", "Description", "Name", "SystemType", "Links", "Manufacturer", "Model", "SKU", "SerialNumber", "PartNumber", "UUID", "PowerState", "Boot", "BiosVersion", "ProcessorSummary", "MemorySummary", "Actions", "Status", "TrustedModules", "HostingRoles", "HostedServices", "HostWatchdogTimer", "SubModel", "LastResetTime", "BootProgress", "SerialConsole", "GraphicalConsole", "VirtualMediaConfig", "Measurements", "IdlePowerSaver", "KeyManagement", "Composition", "ManufacturingMode", "LastResetCause", "IPMIHostInterface", "MultipartImportConfigurationPushURI", "Virtualization", "BootImagePushURI", "ProductionDate", "Processors", "EthernetInterfaces", "SimpleStorage", "LogServices", "SecureBoot", "Bios", "Memory", "Storage", "PCIeDevices", "PCIeFunctions", "MemoryDomains", "NetworkInterfaces", "Redundancy", "FabricAdapters", "VirtualMedia", "Certificates", "GraphicsControllers", "USBControllers", "OperatingSystem"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchComputerSystem(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -6022,7 +6037,7 @@ func RegisterComputerSystem(mux *http.ServeMux, p ComputerSystemProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Systems/{ComputerSystemId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/CompositionService/ResourceBlocks/{ResourceBlockId}/Systems/{ComputerSystemId}", ph)
@@ -7137,7 +7152,7 @@ func RegisterManager(mux *http.ServeMux, p ManagerProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Managers/{ManagerId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -7165,9 +7180,14 @@ func RegisterManager(mux *http.ServeMux, p ManagerProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchManager(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"DateTime", "DateTimeLocalOffset", "AutoDSTEnabled", "TimeZoneName", "LocationIndicatorActive", "ServiceIdentification", "DateTimeSource", "ReadyToRemove", "ServiceUseNotification"}, []string{"Oem", "Id", "Description", "Name", "ManagerType", "Links", "ServiceEntryPointUUID", "UUID", "Model", "FirmwareVersion", "SerialConsole", "CommandShell", "GraphicalConsole", "Actions", "Status", "PowerState", "RemoteRedfishServiceUri", "Manufacturer", "SerialNumber", "PartNumber", "LastResetTime", "Location", "SparePartNumber", "Measurements", "AdditionalFirmwareVersions", "Version", "DaylightSavingTime", "SecurityMode", "OEMSecurityMode", "EthernetInterfaces", "SerialInterfaces", "NetworkProtocol", "LogServices", "VirtualMedia", "Redundancy", "HostInterfaces", "RemoteAccountService", "USBPorts", "Certificates", "ManagerDiagnosticData", "DedicatedNetworkPorts", "SharedNetworkPorts", "SecurityPolicy"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchManager(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -7177,7 +7197,7 @@ func RegisterManager(mux *http.ServeMux, p ManagerProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}", ph)
 }
@@ -7727,7 +7747,7 @@ func RegisterManagerNetworkProtocol(mux *http.ServeMux, p ManagerNetworkProtocol
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Managers/{ManagerId}/NetworkProtocol", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -7755,9 +7775,14 @@ func RegisterManagerNetworkProtocol(mux *http.ServeMux, p ManagerNetworkProtocol
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchManagerNetworkProtocol(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"IPv6AddressGenerationMode"}, []string{"Oem", "Id", "Description", "Name", "HostName", "FQDN", "HTTP", "HTTPS", "SNMP", "VirtualMedia", "Telnet", "SSDP", "IPMI", "SSH", "KVMIP", "Status", "DHCP", "NTP", "Actions", "DHCPv6", "RDP", "RFB", "Proxy", "FTP", "SFTP", "FTPS", "mDNS", "Modbus"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchManagerNetworkProtocol(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -7767,7 +7792,7 @@ func RegisterManagerNetworkProtocol(mux *http.ServeMux, p ManagerNetworkProtocol
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/NetworkProtocol", ph)
 }
@@ -8048,7 +8073,7 @@ func RegisterAccountService(mux *http.ServeMux, p AccountServiceProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Managers/{ManagerId}/RemoteAccountService", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -8076,9 +8101,14 @@ func RegisterAccountService(mux *http.ServeMux, p AccountServiceProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchAccountService(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"ServiceEnabled", "AuthFailureLoggingThreshold", "MinPasswordLength", "MaxPasswordLength", "AccountLockoutThreshold", "AccountLockoutDuration", "AccountLockoutCounterResetAfter", "LocalAccountAuth", "AccountLockoutCounterResetEnabled", "PasswordExpirationDays", "RequireChangePasswordAction", "HTTPBasicAuth", "EnforcePasswordHistoryCount"}, []string{"Oem", "Id", "Description", "Name", "Status", "Actions", "LDAP", "ActiveDirectory", "TACACSplus", "SupportedAccountTypes", "SupportedOEMAccountTypes", "RestrictedPrivileges", "RestrictedOemPrivileges", "OAuth2", "MultiFactorAuth", "PasswordGuidanceMessage", "PasswordGuidanceMessageId", "Accounts", "Roles", "PrivilegeMap", "AdditionalExternalAccountProviders", "OutboundConnections"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchAccountService(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -8088,7 +8118,7 @@ func RegisterAccountService(mux *http.ServeMux, p AccountServiceProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/AccountService", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/RemoteAccountService", ph)
@@ -8481,7 +8511,7 @@ func RegisterManagerAccount(mux *http.ServeMux, p ManagerAccountProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Managers/{ManagerId}/RemoteAccountService/Accounts/{ManagerAccountId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -8509,9 +8539,14 @@ func RegisterManagerAccount(mux *http.ServeMux, p ManagerAccountProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchManagerAccount(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"Password", "UserName", "RoleId", "Locked", "Enabled", "PasswordChangeRequired", "PasswordExpiration", "StrictAccountTypes", "AccountExpiration", "EmailAddress", "PhoneNumber", "OneTimePasscodeDeliveryAddress"}, []string{"Oem", "Id", "Description", "Name", "Links", "Actions", "SNMP", "AccountTypes", "OEMAccountTypes", "HostBootstrapAccount", "MFABypass", "SecretKeySet", "Certificates", "Keys"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchManagerAccount(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -8521,7 +8556,7 @@ func RegisterManagerAccount(mux *http.ServeMux, p ManagerAccountProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/AccountService/Accounts/{ManagerAccountId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/RemoteAccountService/Accounts/{ManagerAccountId}", ph)
@@ -9034,7 +9069,7 @@ func RegisterThermalSubsystem(mux *http.ServeMux, p ThermalSubsystemProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -9062,9 +9097,14 @@ func RegisterThermalSubsystem(mux *http.ServeMux, p ThermalSubsystemProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchThermalSubsystem(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"FansFullSpeedOverrideEnable"}, []string{"Oem", "Id", "Description", "Name", "Status", "FanRedundancy", "Actions", "CoolantConnectorRedundancy", "Fans", "ThermalMetrics", "Heaters", "CoolantConnectors", "Pumps", "LeakDetection", "Filters"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchThermalSubsystem(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -9074,7 +9114,7 @@ func RegisterThermalSubsystem(mux *http.ServeMux, p ThermalSubsystemProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem", ph)
 }
@@ -9921,7 +9961,7 @@ func RegisterEthernetInterface(mux *http.ServeMux, p EthernetInterfaceProvider) 
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/NetworkAdapters/{NetworkAdapterId}/NetworkDeviceFunctions/{NetworkDeviceFunctionId}/EthernetInterfaces/{EthernetInterfaceId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -9949,9 +9989,14 @@ func RegisterEthernetInterface(mux *http.ServeMux, p EthernetInterfaceProvider) 
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchEthernetInterface(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"InterfaceEnabled", "MACAddress", "SpeedMbps", "AutoNeg", "FullDuplex", "MTUSize", "HostName", "FQDN", "TeamMode", "IPv6Enabled"}, []string{"Oem", "Id", "Description", "Name", "UefiDevicePath", "Status", "PermanentMACAddress", "MaxIPv6StaticAddresses", "VLAN", "IPv4Addresses", "IPv6AddressPolicyTable", "IPv6Addresses", "IPv6StaticAddresses", "IPv6DefaultGateway", "NameServers", "LinkStatus", "Links", "Actions", "DHCPv4", "DHCPv6", "StatelessAddressAutoConfig", "IPv6StaticDefaultGateways", "StaticNameServers", "IPv4StaticAddresses", "EthernetInterfaceType", "RoutingScope", "VLANs"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchEthernetInterface(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -9961,7 +10006,7 @@ func RegisterEthernetInterface(mux *http.ServeMux, p EthernetInterfaceProvider) 
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/EthernetInterfaces/{EthernetInterfaceId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Systems/{ComputerSystemId}/EthernetInterfaces/{EthernetInterfaceId}", ph)
@@ -10196,7 +10241,7 @@ func RegisterLogService(mux *http.ServeMux, p LogServiceProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/PCIeDevices/{PCIeDeviceId}/CXLLogicalDevices/{CXLLogicalDeviceId}/DeviceLog", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -10224,9 +10269,14 @@ func RegisterLogService(mux *http.ServeMux, p LogServiceProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchLogService(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"ServiceEnabled", "DateTime", "DateTimeLocalOffset", "AutoDSTEnabled", "AutoClearResolvedEntries"}, []string{"Oem", "Id", "Description", "Name", "MaxNumberOfRecords", "OverWritePolicy", "Actions", "Status", "LogEntryType", "SyslogFilters", "LogPurposes", "OEMLogPurpose", "Persistency", "Overflow", "DiagnosticDataDetails", "Entries"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchLogService(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -10236,7 +10286,7 @@ func RegisterLogService(mux *http.ServeMux, p LogServiceProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/LogServices/{LogServiceId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Systems/{ComputerSystemId}/LogServices/{LogServiceId}", ph)
@@ -10908,7 +10958,7 @@ func RegisterLogEntry(mux *http.ServeMux, p LogEntryProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/PCIeDevices/{PCIeDeviceId}/CXLLogicalDevices/{CXLLogicalDeviceId}/DeviceLog/Entries/{LogEntryId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -10936,9 +10986,14 @@ func RegisterLogEntry(mux *http.ServeMux, p LogEntryProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchLogEntry(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"Resolved"}, []string{"Oem", "Id", "Description", "Name", "Severity", "Created", "EntryType", "OemRecordFormat", "EntryCode", "SensorType", "SensorNumber", "Message", "MessageId", "MessageArgs", "Links", "EventType", "EventId", "EventTimestamp", "Actions", "OemLogEntryCode", "OemSensorType", "EventGroupId", "GeneratorId", "Modified", "AdditionalDataSizeBytes", "AdditionalDataURI", "DiagnosticDataType", "OEMDiagnosticDataType", "ServiceProviderNotified", "Resolution", "Originator", "OriginatorType", "SpecificEventExistsInGroup", "OverflowErrorCount", "FirstOverflowTimestamp", "LastOverflowTimestamp", "CXLEntryType", "Persistency", "CPER", "DiagnosticData", "ResolutionSteps", "Username", "UserAuthenticationSource", "SerialNumber", "PartNumber", "OriginOfConditionUnavailable", "OriginAddress", "VendorCode"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchLogEntry(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -10948,7 +11003,7 @@ func RegisterLogEntry(mux *http.ServeMux, p LogEntryProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Managers/{ManagerId}/LogServices/{LogServiceId}/Entries/{LogEntryId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/Systems/{ComputerSystemId}/LogServices/{LogServiceId}/Entries/{LogEntryId}", ph)
@@ -11160,7 +11215,7 @@ func RegisterUpdateService(mux *http.ServeMux, p UpdateServiceProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/UpdateService", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -11188,9 +11243,14 @@ func RegisterUpdateService(mux *http.ServeMux, p UpdateServiceProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchUpdateService(r.Context(), &patch)
+		ignored, err := server.CheckPatch(body, []string{"ServiceEnabled", "HttpPushUriTargetsBusy", "HttpPushUriOptionsBusy", "VerifyRemoteServerCertificate", "VerifyRemoteServerSSHKey"}, []string{"Oem", "Id", "Description", "Name", "Status", "Actions", "HttpPushUri", "HttpPushUriTargets", "HttpPushUriOptions", "MaxImageSizeBytes", "MultipartHttpPushUri", "SupportedUpdateImageFormats", "LocalImageStoreAvailableCapacityBytes", "LocalImageStoreTotalCapacityBytes", "FirmwareInventory", "SoftwareInventory", "RemoteServerCertificates", "ClientCertificates", "RemoteServerSSHKeys", "PublicIdentitySSHKey", "UpdateServiceCapabilities", "LocalImageStore"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchUpdateService(r.Context(), &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -11200,7 +11260,7 @@ func RegisterUpdateService(mux *http.ServeMux, p UpdateServiceProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/UpdateService", ph)
 }
@@ -11747,7 +11807,7 @@ func RegisterSoftwareInventory(mux *http.ServeMux, p SoftwareInventoryProvider) 
 	server.Handle(mux, http.MethodGet, "/redfish/v1/UpdateService/LocalImageStore/{SoftwareInventoryId}", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -11775,9 +11835,14 @@ func RegisterSoftwareInventory(mux *http.ServeMux, p SoftwareInventoryProvider) 
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchSoftwareInventory(r.Context(), prm, &patch)
+		ignored, err := server.CheckPatch(body, []string{"WriteProtected"}, []string{"Oem", "Id", "Description", "Name", "Status", "Version", "Updateable", "Actions", "SoftwareId", "LowestSupportedVersion", "UefiDevicePaths", "Manufacturer", "ReleaseDate", "Measurement", "AdditionalVersions", "VersionScheme", "ReleaseType", "AssociatedPhysicalContext", "Active", "Staged", "ResetRequiredOnUpdate", "Links", "ImageDataURI", "SizeBytes", "ImageState", "OEMImageState", "Armed", "RelatedItem"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchSoftwareInventory(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -11787,7 +11852,7 @@ func RegisterSoftwareInventory(mux *http.ServeMux, p SoftwareInventoryProvider) 
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/UpdateService/SoftwareInventory/{SoftwareInventoryId}", ph)
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/UpdateService/FirmwareInventory/{SoftwareInventoryId}", ph)
@@ -12093,7 +12158,7 @@ func RegisterTaskService(mux *http.ServeMux, p TaskServiceProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/TaskService", h)
 	var mu sync.Mutex
 	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
-		body, err := server.ReadBody(r)
+		body, err := server.ReadPatchBody(r)
 		if err != nil {
 			server.WriteErr(w, err)
 			return
@@ -12121,9 +12186,14 @@ func RegisterTaskService(mux *http.ServeMux, p TaskServiceProvider) {
 			server.PreconditionFailed(w)
 			return
 		}
-		updated, err := p.PatchTaskService(r.Context(), &patch)
+		ignored, err := server.CheckPatch(body, []string{"ServiceEnabled", "TaskAutoDeleteTimeoutMinutes", "TaskMonitorAutoExpirySeconds"}, []string{"Oem", "Id", "Description", "Name", "CompletedTaskOverWritePolicy", "DateTime", "LifeCycleEventOnTaskStateChange", "Status", "Actions", "Tasks"})
 		if err != nil {
 			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchTaskService(r.Context(), &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
 			return
 		}
 		if updated == nil {
@@ -12133,7 +12203,7 @@ func RegisterTaskService(mux *http.ServeMux, p TaskServiceProvider) {
 		if updated.ODataID == "" {
 			updated.ODataID = prm.Path()
 		}
-		server.WriteResource(w, updated)
+		server.WritePatched(w, updated, ignored)
 	}
 	server.Handle(mux, http.MethodPatch, "/redfish/v1/TaskService", ph)
 }

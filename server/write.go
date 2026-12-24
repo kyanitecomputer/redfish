@@ -17,8 +17,13 @@ import (
 	"src.kyanite.computer/redfish/odata"
 )
 
-// maxBodyBytes bounds the size of a request body the server will read.
-const maxBodyBytes = 1 << 20
+const (
+	// maxBodyBytes bounds the size of a request body the server will read.
+	maxBodyBytes = 1 << 20
+	// maxPatchBytes is that of a PATCH, which has only the properties of one
+	// resource. Any account may send one, to change its password.
+	maxPatchBytes = 64 << 10
+)
 
 // Resource is implemented by generated DTOs and the odata.Collection type: any
 // value that can render itself as a Redfish JSON document.
@@ -38,11 +43,21 @@ func etag(body []byte) string {
 // writeJSON writes a JSON response. A successful one gets the ETag of its
 // body; an error body is no representation of the resource and gets none.
 func writeJSON(w http.ResponseWriter, status int, body []byte) {
+	tag := ""
+	if status < 300 {
+		tag = etag(body)
+	}
+	writeJSONTag(w, status, body, tag)
+}
+
+// writeJSONTag writes a JSON response with the given ETag, or none if it is
+// empty.
+func writeJSONTag(w http.ResponseWriter, status int, body []byte, tag string) {
 	h := w.Header()
 	h.Set("Content-Type", odata.ContentType)
 	h.Set("OData-Version", odata.Version)
-	if status < 300 {
-		h.Set("ETag", etag(body))
+	if tag != "" {
+		h.Set("ETag", tag)
 	}
 	w.WriteHeader(status)
 	_, _ = w.Write(body)
@@ -132,14 +147,7 @@ func WriteActionResult(w http.ResponseWriter, res *ActionResult) {
 // WriteError writes a Redfish error response with the given HTTP status, base
 // message code, and human-readable message.
 func WriteError(w http.ResponseWriter, status int, code, message string) {
-	body := odata.Error{
-		Code:    code,
-		Message: message,
-		ExtendedInfo: []odata.ExtendedInfo{
-			{MessageID: code, Message: message, Severity: severityFor(status)},
-		},
-	}.Bytes()
-	writeJSON(w, status, body)
+	WriteErr(w, &Error{Status: status, MessageID: code, Message: message})
 }
 
 // Error is an error a provider returns to choose the HTTP status and Redfish
@@ -151,9 +159,21 @@ type Error struct {
 	Message   string // human-readable message
 	// RetryAfter, if not zero, is sent as Retry-After, in seconds rounded up.
 	RetryAfter time.Duration
+	// Info replaces the one message made of MessageID and Message, for an error
+	// that has several.
+	Info []odata.ExtendedInfo
 }
 
 func (e *Error) Error() string { return e.Message }
+
+// info returns the messages of e: Info, or the one made of MessageID and
+// Message.
+func (e *Error) info() []odata.ExtendedInfo {
+	if len(e.Info) > 0 {
+		return e.Info
+	}
+	return []odata.ExtendedInfo{{MessageID: e.MessageID, Message: e.Message, Severity: severityFor(e.Status)}}
+}
 
 // NotWritable returns the 400 error for a PATCH of a read-only property.
 func NotWritable(property string) *Error {
@@ -171,7 +191,7 @@ func WriteErr(w http.ResponseWriter, err error) {
 		if e.RetryAfter > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(int64((e.RetryAfter+time.Second-1)/time.Second), 10))
 		}
-		WriteError(w, e.Status, e.MessageID, e.Message)
+		writeJSON(w, e.Status, odata.Error{Code: e.MessageID, Message: e.Message, ExtendedInfo: e.info()}.Bytes())
 		return
 	}
 	Internal(w)
@@ -221,10 +241,15 @@ func CheckIfMatch(r *http.Request, currentBody []byte) bool {
 
 // ReadBody reads the body of r, which may hold up to 1 MiB. Its errors are
 // those of ReadError.
-func ReadBody(r *http.Request) ([]byte, error) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes+1))
-	if err == nil && len(body) > maxBodyBytes {
-		err = &http.MaxBytesError{Limit: maxBodyBytes}
+func ReadBody(r *http.Request) ([]byte, error) { return readBody(r, maxBodyBytes) }
+
+// ReadPatchBody is ReadBody for a PATCH, with up to 64 KiB.
+func ReadPatchBody(r *http.Request) ([]byte, error) { return readBody(r, maxPatchBytes) }
+
+func readBody(r *http.Request, limit int64) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
+	if err == nil && int64(len(body)) > limit {
+		err = &http.MaxBytesError{Limit: limit}
 	}
 	if err != nil {
 		return nil, ReadError(err)

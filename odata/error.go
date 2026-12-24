@@ -26,6 +26,7 @@ const (
 	MsgResourceAlreadyExists         = "Base.1.0.ResourceAlreadyExists"
 	MsgResourceCannotBeDeleted       = "Base.1.0.ResourceCannotBeDeleted"
 	MsgPropertyMissing               = "Base.1.0.PropertyMissing"
+	MsgPropertyValueTypeError        = "Base.1.0.PropertyValueTypeError"
 	MsgPropertyValueFormatError      = "Base.1.0.PropertyValueFormatError"
 	MsgPropertyValueNotInList        = "Base.1.0.PropertyValueNotInList"
 )
