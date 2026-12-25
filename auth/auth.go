@@ -52,8 +52,12 @@ const (
 type Service struct {
 	// MaxSessions limits the open sessions; DefaultMaxSessions when zero.
 	// An account may have a quarter of them: a login beyond that ends the
-	// account's oldest session.
+	// account's oldest session. Not used with Sessions.
 	MaxSessions int
+	// Sessions keeps the sessions; the service has a store of its own when
+	// nil. A device whose other surfaces have sessions too sets the one they
+	// share.
+	Sessions SessionStore
 	// CrossOrigin refuses changes that browsers send from other origins;
 	// a new http.CrossOriginProtection when nil, which accepts requests
 	// without an Origin header, such as those of most Redfish clients, and
@@ -189,8 +193,8 @@ func (s *Service) changingOwnPassword(r *http.Request, p Principal) bool {
 
 // ownSession reports whether id is an open session of the account of p.
 func (s *Service) ownSession(id string, p Principal) bool {
-	sess, open := s.sessions.get(id, s.now(), s.accounts.Policy().SessionTimeout)
-	return open && sess.user == p.Account.UserName
+	sess, open := s.store().Get(id)
+	return open && sess.UserName == p.Account.UserName
 }
 
 // public reports whether r needs no authentication: the service root, the
@@ -212,27 +216,16 @@ func public(r *http.Request) bool {
 // authenticate finds the account of r: by its session token, by HTTP Basic
 // authentication, or by its verified TLS client certificate, in that order.
 // A request that carries a token or Basic credentials is not authenticated
-// otherwise when they fail. A session that does not match its account is
-// refused but left to expire, not ended: the session that changed its own
-// password moves to the new generation only just after the change.
+// otherwise when they fail.
 func (s *Service) authenticate(r *http.Request) (Principal, error) {
-	now := s.now()
-	policy := s.accounts.Policy()
 	if token := r.Header.Get("X-Auth-Token"); token != "" {
-		sess, ok := s.sessions.lookup(token, now, policy.SessionTimeout)
+		sess, acc, ok := s.store().Authenticate(r.Context(), token)
 		if !ok {
 			return Principal{}, errLogin
 		}
-		// A session ends with its account, password and enabled state, not with
-		// a lockout: failed logins of someone else must not end it or stop its
-		// certificate.
-		acc, ok := s.accounts.Get(sess.user)
-		if !ok || !acc.Enabled || acc.Generation != sess.gen {
-			return Principal{}, errLogin
-		}
-		s.sessions.touch(sess.id, now)
-		return Principal{Account: acc, SessionID: sess.id}, nil
+		return Principal{Account: acc, SessionID: sess.ID}, nil
 	}
+	policy := s.accounts.Policy()
 	if user, password, ok := r.BasicAuth(); ok {
 		if policy.BasicAuth == BasicDisabled {
 			return Principal{}, errLogin

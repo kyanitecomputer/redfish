@@ -11,15 +11,19 @@ import (
 	"src.kyanite.computer/redfish/auth/authtest"
 )
 
+// newStore returns an empty Accounts that hashes fast.
+func newStore(t *testing.T) *auth.Accounts {
+	t.Helper()
+	a, err := auth.NewAccounts(&auth.Memory{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.Iterations = 1000
+	return a
+}
+
 func TestAccountsAreAnAccountStore(t *testing.T) {
-	authtest.Run(t, func(t *testing.T) auth.AccountStore {
-		a, err := auth.NewAccounts(&auth.Memory{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		a.Iterations = 1000
-		return a
-	})
+	authtest.Run(t, func(t *testing.T) auth.AccountStore { return newStore(t) })
 }
 
 // brokenStorage is a Storage that stops saving once it is broken.
