@@ -2,6 +2,7 @@ package auth
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -76,9 +77,9 @@ func (s *Service) PatchSessionService(ctx context.Context, patch *gen.SessionSer
 func (s *Service) ListSession(ctx context.Context) ([]string, error) {
 	p, _ := PrincipalFrom(ctx)
 	ids := []string{}
-	for _, sess := range s.sessions.list(s.now(), s.accounts.Policy().SessionTimeout) {
-		if sess.user == p.Account.UserName || p.Account.Has(ConfigureManager) {
-			ids = append(ids, SessionsURI+"/"+sess.id)
+	for _, sess := range s.store().List() {
+		if sess.UserName == p.Account.UserName || p.Account.Has(ConfigureManager) {
+			ids = append(ids, SessionsURI+"/"+sess.ID)
 		}
 	}
 	return ids, nil
@@ -87,24 +88,24 @@ func (s *Service) ListSession(ctx context.Context) ([]string, error) {
 // GetSession implements gen.SessionProvider. Handler lets only the owner and
 // principals with ConfigureManager read a session.
 func (s *Service) GetSession(_ context.Context, p server.Params) (*gen.Session, error) {
-	sess, ok := s.sessions.get(p.Get("SessionId"), s.now(), s.accounts.Policy().SessionTimeout)
+	sess, ok := s.store().Get(p.Get("SessionId"))
 	if !ok {
 		return nil, nil
 	}
 	return s.sessionResource(sess), nil
 }
 
-func (s *Service) sessionResource(sess session) *gen.Session {
+func (s *Service) sessionResource(sess Session) *gen.Session {
 	res := &gen.Session{
-		ODataID:     SessionsURI + "/" + sess.id,
-		Id:          sess.id,
+		ODataID:     SessionsURI + "/" + sess.ID,
+		Id:          sess.ID,
 		Name:        "User Session",
-		UserName:    sess.user,
-		SessionType: gen.SessionTypesRedfish,
-		CreatedTime: sess.created.UTC().Format(time.RFC3339),
+		UserName:    sess.UserName,
+		SessionType: cmp.Or(sess.Type, gen.SessionTypesRedfish),
+		CreatedTime: sess.Created.UTC().Format(time.RFC3339),
 	}
-	res.ClientOriginIPAddress = sess.origin
-	if acc, ok := s.accounts.Get(sess.user); ok {
+	res.ClientOriginIPAddress = sess.Origin
+	if acc, ok := s.accounts.Get(sess.UserName); ok {
 		res.Roles = []string{acc.RoleID}
 	}
 	return res
@@ -128,15 +129,10 @@ func (s *Service) serveCreateSession(w http.ResponseWriter, r *http.Request, _ s
 		s.loginFailed(w, err)
 		return
 	}
-	limit := s.MaxSessions
-	if limit == 0 {
-		limit = DefaultMaxSessions
-	}
 	origin, _, _ := net.SplitHostPort(r.RemoteAddr)
-	sess, token, ok := s.sessions.create(acc, origin, s.now(), s.accounts.Policy().SessionTimeout, limit, s.current)
-	if !ok {
-		server.WriteError(w, http.StatusServiceUnavailable, odata.MsgCreateLimitReachedForResource,
-			"The create operation failed because the resource has reached the limit of possible resources.")
+	sess, token, err := s.store().Open(WithSource(r.Context(), origin), acc)
+	if err != nil {
+		s.loginFailed(w, err)
 		return
 	}
 	w.Header().Set("X-Auth-Token", token)
@@ -145,12 +141,12 @@ func (s *Service) serveCreateSession(w http.ResponseWriter, r *http.Request, _ s
 	if acc.PasswordChangeRequired {
 		res = rawResource(odata.WithExtendedInfo(res.Bytes(), passwordChangeRequired(acc.UserName)))
 	}
-	server.WriteCreated(w, SessionsURI+"/"+sess.id, res)
+	server.WriteCreated(w, SessionsURI+"/"+sess.ID, res)
 }
 
 // serveDeleteSession logs out: it ends the session.
 func (s *Service) serveDeleteSession(w http.ResponseWriter, r *http.Request, p server.Params) {
-	if !s.sessions.remove(p.Get("SessionId")) {
+	if !s.store().End(r.Context(), p.Get("SessionId")) {
 		server.NotFound(w, r)
 		return
 	}
@@ -323,21 +319,25 @@ func (s *Service) PatchManagerAccount(ctx context.Context, p server.Params, patc
 	// One change, so that an unlock is not refused as superseded by the
 	// password the same request gave the principal's own account.
 	if patch.RoleId != nil || patch.Enabled != nil || patch.Password != nil || patch.Locked != nil || patch.PasswordChangeRequired != nil {
-		if patch.Password != nil {
-			defer s.holdOwnSession(name, pr)()
-		}
-		before, acc, err := s.accounts.ChangeAccount(ctx, name, AccountChange{
+		if err := s.changeAccount(ctx, name, AccountChange{
 			RoleID: patch.RoleId, Enabled: patch.Enabled, Password: patch.Password,
 			PasswordChangeRequired: patch.PasswordChangeRequired, Unlock: patch.Locked != nil,
-		})
-		if err != nil {
+		}); err != nil {
 			return nil, err
-		}
-		if patch.Password != nil {
-			s.keepOwnSession(before.Generation, acc, pr)
 		}
 	}
 	return s.GetManagerAccount(ctx, p)
+}
+
+// changeAccount makes the change c of the account named name. The session of
+// the principal outlasts a new password of its own account.
+func (s *Service) changeAccount(ctx context.Context, name string, c AccountChange) error {
+	change := func() (before, after Account, err error) { return s.accounts.ChangeAccount(ctx, name, c) }
+	if pr, _ := PrincipalFrom(ctx); c.Password != nil && pr.SessionID != "" && pr.Account.UserName == name {
+		return s.store().KeepThrough(ctx, pr, change)
+	}
+	_, _, err := change()
+	return err
 }
 
 // keepOwnSession keeps the session of pr open when pr gave its own account a
@@ -363,17 +363,6 @@ func (p Principal) by() *Account {
 		return nil
 	}
 	return &p.Account
-}
-
-// holdOwnSession keeps the session of pr from being dropped as ended while pr
-// changes the password of the account named name, if that is its own,
-// until the returned function is called: from the change until
-// keepOwnSession, the session has the account's old generation.
-func (s *Service) holdOwnSession(name string, pr Principal) func() {
-	if pr.SessionID == "" || name != pr.Account.UserName {
-		return func() {}
-	}
-	return s.sessions.hold(pr.SessionID)
 }
 
 // ChangePasswordManagerAccount implements
@@ -416,13 +405,7 @@ func (s *Service) ChangePasswordManagerAccount(ctx context.Context, p server.Par
 	case acc.Generation != pr.Account.Generation:
 		return nil, errSuperseded
 	}
-	defer s.holdOwnSession(name, pr)()
-	before, acc, err := s.accounts.ChangeAccount(ctx, name, AccountChange{Password: params.NewPassword})
-	if err != nil {
-		return nil, err
-	}
-	s.keepOwnSession(before.Generation, acc, pr)
-	return nil, nil
+	return nil, s.changeAccount(ctx, name, AccountChange{Password: params.NewPassword})
 }
 
 // serveCreateAccount creates an account from UserName, Password and RoleId,
