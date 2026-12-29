@@ -158,3 +158,14 @@ func TestWithExtendedInfo(t *testing.T) {
 		t.Errorf("no infos: %s", got)
 	}
 }
+
+func TestActionTarget(t *testing.T) {
+	a := ActionTarget{Target: "/x", AllowableValues: map[string][]string{"ResetType": {"On", "ForceOff"}, "A": {"b"}}}
+	const want = `{"target":"/x","A@Redfish.AllowableValues":["b"],"ResetType@Redfish.AllowableValues":["On","ForceOff"]}`
+	if got := string(a.Bytes()); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	if got := string(ActionTarget{Target: "/x"}.Bytes()); got != `{"target":"/x"}` {
+		t.Errorf("without values: %s", got)
+	}
+}

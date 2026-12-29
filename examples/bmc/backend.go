@@ -37,6 +37,15 @@ func newBackend() *backend {
 				Actions: &gen.ComputerSystemActions{
 					Reset: &odata.ActionTarget{
 						Target: "/redfish/v1/Systems/1/Actions/ComputerSystem.Reset",
+						AllowableValues: map[string][]string{"ResetType": {
+							string(gen.ResourceResetTypeOn),
+							string(gen.ResourceResetTypeForceOn),
+							string(gen.ResourceResetTypeForceOff),
+							string(gen.ResourceResetTypeForceRestart),
+							string(gen.ResourceResetTypeGracefulShutdown),
+							string(gen.ResourceResetTypeGracefulRestart),
+							string(gen.ResourceResetTypePowerCycle),
+						}},
 					},
 				},
 			},
