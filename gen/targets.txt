@@ -19,6 +19,9 @@ Role.Role
 ThermalSubsystem.ThermalSubsystem
 PowerSubsystem.PowerSubsystem
 SensorCollection.SensorCollection
+Sensor.Sensor
+FanCollection.FanCollection
+Fan.Fan
 ControlCollection.ControlCollection
 EnvironmentMetrics.EnvironmentMetrics
 EthernetInterfaceCollection.EthernetInterfaceCollection

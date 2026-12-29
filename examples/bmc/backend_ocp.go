@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 
 	"src.kyanite.computer/redfish/gen"
 	"src.kyanite.computer/redfish/odata"
@@ -107,6 +109,7 @@ func (b *backend) GetThermalSubsystem(_ context.Context, p server.Params) (*gen.
 		Id:     "ThermalSubsystem",
 		Name:   "Thermal Subsystem",
 		Status: &gen.ResourceStatus{State: gen.ResourceStateEnabled, Health: gen.ResourceHealthOK},
+		Fans:   odata.Link(fansURI),
 	}, nil
 }
 
@@ -125,15 +128,134 @@ func (b *backend) GetPowerSubsystem(_ context.Context, p server.Params) (*gen.Po
 	}, nil
 }
 
-func (b *backend) ListSensor(_ context.Context, _ server.Params) ([]string, error) {
-	return []string{}, nil
+const (
+	sensorsURI = "/redfish/v1/Chassis/1/Sensors"
+	fansURI    = "/redfish/v1/Chassis/1/ThermalSubsystem/Fans"
+)
+
+// errNotWritable is the answer to a PATCH of a property that the schema makes
+// writable and this service does not.
+var errNotWritable = &server.Error{
+	Status:    http.StatusBadRequest,
+	MessageID: odata.MsgPropertyNotWritable,
+	Message:   "The properties of this resource cannot be changed.",
 }
+
+// sensors returns the made-up sensors by Id. The inlet sensor cannot be read:
+// it has a state that says so and no Reading.
+func sensors() map[string]*gen.Sensor {
+	return map[string]*gen.Sensor{
+		"cpu": {
+			Id:              "cpu",
+			Name:            "CPU Temperature",
+			ReadingType:     gen.SensorReadingTypeTemperature,
+			Reading:         new(48.5),
+			ReadingUnits:    "Cel",
+			PhysicalContext: gen.PhysicalContextCPU,
+			Status:          &gen.ResourceStatus{State: gen.ResourceStateEnabled, Health: gen.ResourceHealthOK},
+			Thresholds: &gen.SensorThresholds{
+				UpperCaution:  &gen.SensorThreshold{Reading: new(88.0)},
+				UpperCritical: &gen.SensorThreshold{Reading: new(93.0)},
+			},
+		},
+		"inlet": {
+			Id:              "inlet",
+			Name:            "Inlet Temperature",
+			ReadingType:     gen.SensorReadingTypeTemperature,
+			ReadingUnits:    "Cel",
+			PhysicalContext: gen.PhysicalContextIntake,
+			Status:          &gen.ResourceStatus{State: gen.ResourceStateUnavailableOffline},
+		},
+		"fan1": {
+			Id:              "fan1",
+			Name:            "Fan 1 Speed",
+			ReadingType:     gen.SensorReadingTypePercent,
+			Reading:         new(40.0),
+			ReadingUnits:    "%",
+			SpeedRPM:        new(3200.0),
+			PhysicalContext: gen.PhysicalContextFan,
+			Status:          &gen.ResourceStatus{State: gen.ResourceStateEnabled, Health: gen.ResourceHealthOK},
+		},
+	}
+}
+
+func (b *backend) ListSensor(_ context.Context, p server.Params) ([]string, error) {
+	if !b.hasChassis(p) {
+		return nil, notFound(p)
+	}
+	uris := []string{}
+	for _, id := range slices.Sorted(maps.Keys(sensors())) {
+		uris = append(uris, sensorsURI+"/"+id)
+	}
+	return uris, nil
+}
+
+func (b *backend) GetSensor(_ context.Context, p server.Params) (*gen.Sensor, error) {
+	if !b.hasChassis(p) {
+		return nil, nil
+	}
+	return sensors()[p.Get("SensorId")], nil
+}
+
+func (b *backend) PatchSensor(ctx context.Context, p server.Params, patch *gen.SensorPatch) (*gen.Sensor, error) {
+	if *patch != (gen.SensorPatch{}) {
+		return nil, errNotWritable
+	}
+	return b.GetSensor(ctx, p)
+}
+
+func (b *backend) ListFan(_ context.Context, p server.Params) ([]string, error) {
+	if !b.hasChassis(p) {
+		return nil, notFound(p)
+	}
+	return []string{fansURI + "/1"}, nil
+}
+
+func (b *backend) GetFan(_ context.Context, p server.Params) (*gen.Fan, error) {
+	if !b.hasChassis(p) || p.Get("FanId") != "1" {
+		return nil, nil
+	}
+	speed := sensors()["fan1"]
+	return &gen.Fan{
+		Id:              "1",
+		Name:            "Fan 1",
+		PhysicalContext: gen.PhysicalContextChassis,
+		Status:          speed.Status,
+		SpeedPercent: &gen.SensorFanExcerpt{
+			DataSourceUri: sensorsURI + "/fan1",
+			Reading:       speed.Reading,
+			SpeedRPM:      speed.SpeedRPM,
+		},
+	}, nil
+}
+
+func (b *backend) PatchFan(ctx context.Context, p server.Params, patch *gen.FanPatch) (*gen.Fan, error) {
+	if *patch != (gen.FanPatch{}) {
+		return nil, errNotWritable
+	}
+	return b.GetFan(ctx, p)
+}
+
 func (b *backend) ListControl(_ context.Context, _ server.Params) ([]string, error) {
 	return []string{}, nil
 }
 
 func (b *backend) GetEnvironmentMetrics(_ context.Context, _ server.Params) (*gen.EnvironmentMetrics, error) {
-	return &gen.EnvironmentMetrics{Id: "EnvironmentMetrics", Name: "Environment Metrics"}, nil
+	cpu, fan := sensors()["cpu"], sensors()["fan1"]
+	return &gen.EnvironmentMetrics{
+		Id:   "EnvironmentMetrics",
+		Name: "Environment Metrics",
+		TemperatureCelsius: &gen.SensorExcerpt{
+			DataSourceUri: sensorsURI + "/cpu",
+			Reading:       cpu.Reading,
+		},
+		FanSpeedsPercent: []gen.SensorFanArrayExcerpt{{
+			DataSourceUri: sensorsURI + "/fan1",
+			DeviceName:    fan.Name,
+			Reading:       fan.Reading,
+			SpeedRPM:      fan.SpeedRPM,
+		}},
+	}, nil
 }
 
 // --- Manager sub-resources --------------------------------------------------

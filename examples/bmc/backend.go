@@ -155,6 +155,14 @@ func (b *backend) GetComputerSystem(_ context.Context, p server.Params) (*gen.Co
 	return nil, nil
 }
 
+func notFound(p server.Params) error {
+	return &server.Error{
+		Status:    http.StatusNotFound,
+		MessageID: odata.MsgResourceMissingAtURI,
+		Message:   "The resource at URI '" + p.Path() + "' was not found.",
+	}
+}
+
 // ResetComputerSystem performs the #ComputerSystem.Reset action, updating the
 // in-memory PowerState. Without a ResetType it power cycles the system. A
 // real BMC would drive the platform reset lines.
@@ -163,11 +171,7 @@ func (b *backend) ResetComputerSystem(_ context.Context, p server.Params, params
 	defer b.mu.Unlock()
 	s := b.systems[p.Get("ComputerSystemId")]
 	if s == nil {
-		return nil, &server.Error{
-			Status:    http.StatusNotFound,
-			MessageID: odata.MsgResourceMissingAtURI,
-			Message:   "The resource at URI '" + p.Path() + "' was not found.",
-		}
+		return nil, notFound(p)
 	}
 	resetType := gen.ResourceResetTypePowerCycle
 	if params.ResetType != nil {

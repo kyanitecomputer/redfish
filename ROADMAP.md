@@ -62,7 +62,8 @@ Implementation status of the Redfish service library. Status values: **done**, *
 | Processor, Memory | later | |
 | PCIeDevice, PCIeFunction | later | |
 | Storage, Drive | later | |
-| Power and thermal sensors | partial | Subsystems only, empty sensor collections |
+| Sensors and fans | done | `Sensor`, `Fan`, and the excerpts of them in other resources |
+| Power supplies | partial | Subsystem only |
 
 ## Conformance
 

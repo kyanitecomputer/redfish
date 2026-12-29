@@ -281,6 +281,9 @@ func (r *resolver) buildFields(props []csdl.Property, navs []csdl.NavigationProp
 	}
 	for _, p := range props {
 		anns := csdl.Annotations(p.Annotations)
+		if anns.Has("Redfish.ExcerptCopyOnly") {
+			continue // only in the excerpts of the resource
+		}
 		f, ok := r.scalarField(p.Name, p.Type, anns.Has("Redfish.Required"))
 		perm := anns.EnumMember("OData.Permissions")
 		f.Writable = strings.HasSuffix(perm, "/ReadWrite") || strings.HasSuffix(perm, "/Write")
@@ -295,11 +298,20 @@ func (r *resolver) buildFields(props []csdl.Property, navs []csdl.NavigationProp
 }
 
 func (r *resolver) navField(n csdl.NavigationProperty) (Field, bool) {
-	_, isColl := csdl.StripCollection(n.Type)
+	inner, isColl := csdl.StripCollection(n.Type)
+	anns := csdl.Annotations(n.Annotations)
 	f := Field{
 		GoName:   ident(n.Name),
 		JSONName: n.Name,
-		Required: csdl.Annotations(n.Annotations).Has("Redfish.Required"),
+		Required: anns.Has("Redfish.Required"),
+	}
+	if anns.Has("Redfish.ExcerptCopy") {
+		gn, ok := r.excerpt(inner, anns.String("Redfish.ExcerptCopy"))
+		f.Kind, f.GoType = KindComplex, "*"+gn
+		if isColl {
+			f.GoType = "[]" + gn
+		}
+		return f, ok
 	}
 	if isColl {
 		f.Kind = KindNavSlice
@@ -309,6 +321,46 @@ func (r *resolver) navField(n csdl.NavigationProperty) (Field, bool) {
 		f.GoType = "odata.Link"
 	}
 	return f, true
+}
+
+// excerpt generates the type of a copy that another resource holds of the
+// entity typeRef: its properties for the excerpt kind, such as "Fan", which is
+// empty for the plain excerpt. ("Sensor.Sensor", "Fan") -> "SensorFanExcerpt".
+func (r *resolver) excerpt(typeRef, kind string) (string, bool) {
+	ns, et, ok := r.b.LatestEntity(typeRef)
+	if !ok {
+		return "", false
+	}
+	gn := ident(et.Name + kind + "Excerpt")
+	r.claim(gn, baseNamespace(ns)+"."+et.Name+" excerpt "+kind)
+	if r.complexSeen[gn] {
+		return gn, true
+	}
+	r.complexSeen[gn] = true
+	var props []csdl.Property
+	for _, et := range slices.Backward(r.entityChain(et)) {
+		for _, p := range et.Properties {
+			if !inExcerpt(p, kind) {
+				continue
+			}
+			p.Annotations = nil // read-only, optional and part of the copy
+			props = append(props, p)
+		}
+	}
+	r.model.Complexes = append(r.model.Complexes, &Complex{GoName: gn, Fields: r.buildFields(props, nil)})
+	return gn, true
+}
+
+// inExcerpt reports whether p is part of the excerpts of the given kind. A
+// Redfish.Excerpt without a list of kinds means all of them, and so does
+// Redfish.ExcerptCopyOnly on its own.
+func inExcerpt(p csdl.Property, kind string) bool {
+	anns := csdl.Annotations(p.Annotations)
+	if !anns.Has("Redfish.Excerpt") {
+		return anns.Has("Redfish.ExcerptCopyOnly")
+	}
+	kinds := anns.String("Redfish.Excerpt")
+	return kinds == "" || slices.Contains(strings.Split(kinds, ","), kind)
 }
 
 // scalarField maps a structural property to a Go field, resolving type
