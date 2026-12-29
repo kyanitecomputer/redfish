@@ -235,3 +235,42 @@ func TestNameKeepsPrefix(t *testing.T) {
 		}
 	}
 }
+
+// TestExcerpt checks that a property marked Redfish.ExcerptCopy is a copy of
+// the sensor with the properties of its kind, and that those which only occur
+// in excerpts are not in the Sensor itself.
+func TestExcerpt(t *testing.T) {
+	m := buildModel(t, "Sensor.Sensor", "Fan.Fan", "EnvironmentMetrics.EnvironmentMetrics")
+	complexes := map[string]string{}
+	for _, c := range m.Complexes {
+		var names []string
+		for _, f := range c.Fields {
+			names = append(names, f.JSONName)
+		}
+		complexes[c.GoName] = strings.Join(names, " ")
+	}
+	for name, want := range map[string]string{
+		"SensorExcerpt":         "DataSourceUri Reading",
+		"SensorFanExcerpt":      "DataSourceUri Reading SpeedRPM",
+		"SensorFanArrayExcerpt": "DataSourceUri Reading PhysicalContext PhysicalSubContext SpeedRPM DeviceName",
+	} {
+		if complexes[name] != want {
+			t.Errorf("%s = %q, want %q", name, complexes[name], want)
+		}
+	}
+	want := map[string]string{
+		"Fan.SpeedPercent":                    "*SensorFanExcerpt",
+		"EnvironmentMetrics.FanSpeedsPercent": "[]SensorFanArrayExcerpt",
+	}
+	for _, r := range m.Resources {
+		for _, f := range r.Fields {
+			if r.GoName == "Sensor" && (f.JSONName == "DataSourceUri" || f.JSONName == "DeviceName") {
+				t.Errorf("Sensor has %s, which only its excerpts have", f.JSONName)
+			}
+			key := r.GoName + "." + f.JSONName
+			if typ, ok := want[key]; ok && f.GoType != typ {
+				t.Errorf("%s is a %s, want %s", key, f.GoType, typ)
+			}
+		}
+	}
+}

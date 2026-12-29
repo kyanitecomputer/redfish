@@ -16,6 +16,7 @@ The details behind the [README](../README.md). Planned work is in [ROADMAP.md](.
   - `@odata.id`, `@odata.type` and `@odata.context`, and `ETag` headers
   - collections (`Members`, `Members@odata.count`), including AutoExpand collections
   - standard Redfish error bodies
+  - excerpts: the copy of a sensor's values that a `Fan` or the `EnvironmentMetrics` hold
 - Supports sparse `PATCH` on writable properties with `ETag`/`If-Match` checks, and bound actions such as
   `ComputerSystem.Reset` that complete synchronously or asynchronously as tasks.
 - Lets providers return a `server.Error` to choose the HTTP status and base message of an error response.

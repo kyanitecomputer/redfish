@@ -670,6 +670,16 @@ const (
 	ComputerSystemWatchdogWarningActionsOEM                 ComputerSystemWatchdogWarningActions = "OEM"
 )
 
+// ControlMode is a Redfish string enumeration.
+type ControlMode string
+
+const (
+	ControlModeAutomatic ControlMode = "Automatic"
+	ControlModeOverride  ControlMode = "Override"
+	ControlModeManual    ControlMode = "Manual"
+	ControlModeDisabled  ControlMode = "Disabled"
+)
+
 // EthernetInterfaceDHCPFallback is a Redfish string enumeration.
 type EthernetInterfaceDHCPFallback string
 
@@ -1215,6 +1225,14 @@ const (
 	PhysicalContextManager                  PhysicalContext = "Manager"
 )
 
+// PhysicalContextPhysicalSubContext is a Redfish string enumeration.
+type PhysicalContextPhysicalSubContext string
+
+const (
+	PhysicalContextPhysicalSubContextInput  PhysicalContextPhysicalSubContext = "Input"
+	PhysicalContextPhysicalSubContextOutput PhysicalContextPhysicalSubContext = "Output"
+)
+
 // PowerSubsystemThresholdLevel is a Redfish string enumeration.
 type PowerSubsystemThresholdLevel string
 
@@ -1381,6 +1399,105 @@ const (
 	ResourceStateUpdating           ResourceState = "Updating"
 	ResourceStateQualified          ResourceState = "Qualified"
 	ResourceStateDegraded           ResourceState = "Degraded"
+)
+
+// SensorElectricalContext is a Redfish string enumeration.
+type SensorElectricalContext string
+
+const (
+	SensorElectricalContextLine1                 SensorElectricalContext = "Line1"
+	SensorElectricalContextLine2                 SensorElectricalContext = "Line2"
+	SensorElectricalContextLine3                 SensorElectricalContext = "Line3"
+	SensorElectricalContextNeutral               SensorElectricalContext = "Neutral"
+	SensorElectricalContextLineToLine            SensorElectricalContext = "LineToLine"
+	SensorElectricalContextLine1ToLine2          SensorElectricalContext = "Line1ToLine2"
+	SensorElectricalContextLine2ToLine3          SensorElectricalContext = "Line2ToLine3"
+	SensorElectricalContextLine3ToLine1          SensorElectricalContext = "Line3ToLine1"
+	SensorElectricalContextLineToNeutral         SensorElectricalContext = "LineToNeutral"
+	SensorElectricalContextLine1ToNeutral        SensorElectricalContext = "Line1ToNeutral"
+	SensorElectricalContextLine2ToNeutral        SensorElectricalContext = "Line2ToNeutral"
+	SensorElectricalContextLine3ToNeutral        SensorElectricalContext = "Line3ToNeutral"
+	SensorElectricalContextLine1ToNeutralAndL1L2 SensorElectricalContext = "Line1ToNeutralAndL1L2"
+	SensorElectricalContextLine2ToNeutralAndL1L2 SensorElectricalContext = "Line2ToNeutralAndL1L2"
+	SensorElectricalContextLine2ToNeutralAndL2L3 SensorElectricalContext = "Line2ToNeutralAndL2L3"
+	SensorElectricalContextLine3ToNeutralAndL3L1 SensorElectricalContext = "Line3ToNeutralAndL3L1"
+	SensorElectricalContextTotal                 SensorElectricalContext = "Total"
+)
+
+// SensorImplementationType is a Redfish string enumeration.
+type SensorImplementationType string
+
+const (
+	SensorImplementationTypePhysicalSensor SensorImplementationType = "PhysicalSensor"
+	SensorImplementationTypeSynthesized    SensorImplementationType = "Synthesized"
+	SensorImplementationTypeReported       SensorImplementationType = "Reported"
+)
+
+// SensorReadingBasisType is a Redfish string enumeration.
+type SensorReadingBasisType string
+
+const (
+	SensorReadingBasisTypeZero     SensorReadingBasisType = "Zero"
+	SensorReadingBasisTypeDelta    SensorReadingBasisType = "Delta"
+	SensorReadingBasisTypeHeadroom SensorReadingBasisType = "Headroom"
+)
+
+// SensorReadingType is a Redfish string enumeration.
+type SensorReadingType string
+
+const (
+	SensorReadingTypeTemperature            SensorReadingType = "Temperature"
+	SensorReadingTypeHumidity               SensorReadingType = "Humidity"
+	SensorReadingTypePower                  SensorReadingType = "Power"
+	SensorReadingTypeEnergykWh              SensorReadingType = "EnergykWh"
+	SensorReadingTypeEnergyJoules           SensorReadingType = "EnergyJoules"
+	SensorReadingTypeEnergyWh               SensorReadingType = "EnergyWh"
+	SensorReadingTypeChargeAh               SensorReadingType = "ChargeAh"
+	SensorReadingTypeVoltage                SensorReadingType = "Voltage"
+	SensorReadingTypeCurrent                SensorReadingType = "Current"
+	SensorReadingTypeFrequency              SensorReadingType = "Frequency"
+	SensorReadingTypePressure               SensorReadingType = "Pressure"
+	SensorReadingTypePressurekPa            SensorReadingType = "PressurekPa"
+	SensorReadingTypePressurePa             SensorReadingType = "PressurePa"
+	SensorReadingTypeLiquidLevel            SensorReadingType = "LiquidLevel"
+	SensorReadingTypeRotational             SensorReadingType = "Rotational"
+	SensorReadingTypeAirFlow                SensorReadingType = "AirFlow"
+	SensorReadingTypeAirFlowCMM             SensorReadingType = "AirFlowCMM"
+	SensorReadingTypeLiquidFlow             SensorReadingType = "LiquidFlow"
+	SensorReadingTypeLiquidFlowLPM          SensorReadingType = "LiquidFlowLPM"
+	SensorReadingTypeBarometric             SensorReadingType = "Barometric"
+	SensorReadingTypeAltitude               SensorReadingType = "Altitude"
+	SensorReadingTypePercent                SensorReadingType = "Percent"
+	SensorReadingTypeAbsoluteHumidity       SensorReadingType = "AbsoluteHumidity"
+	SensorReadingTypeHeat                   SensorReadingType = "Heat"
+	SensorReadingTypeLinearPosition         SensorReadingType = "LinearPosition"
+	SensorReadingTypeLinearVelocity         SensorReadingType = "LinearVelocity"
+	SensorReadingTypeLinearAcceleration     SensorReadingType = "LinearAcceleration"
+	SensorReadingTypeRotationalPosition     SensorReadingType = "RotationalPosition"
+	SensorReadingTypeRotationalVelocity     SensorReadingType = "RotationalVelocity"
+	SensorReadingTypeRotationalAcceleration SensorReadingType = "RotationalAcceleration"
+	SensorReadingTypeValve                  SensorReadingType = "Valve"
+	SensorReadingTypeTurbidity              SensorReadingType = "Turbidity"
+	SensorReadingTypeLiquidConductivity     SensorReadingType = "LiquidConductivity"
+	SensorReadingTypePH                     SensorReadingType = "pH"
+)
+
+// SensorThresholdActivation is a Redfish string enumeration.
+type SensorThresholdActivation string
+
+const (
+	SensorThresholdActivationIncreasing SensorThresholdActivation = "Increasing"
+	SensorThresholdActivationDecreasing SensorThresholdActivation = "Decreasing"
+	SensorThresholdActivationEither     SensorThresholdActivation = "Either"
+	SensorThresholdActivationDisabled   SensorThresholdActivation = "Disabled"
+)
+
+// SensorVoltageType is a Redfish string enumeration.
+type SensorVoltageType string
+
+const (
+	SensorVoltageTypeAC SensorVoltageType = "AC"
+	SensorVoltageTypeDC SensorVoltageType = "DC"
 )
 
 // SessionTypes is a Redfish string enumeration.
@@ -2681,6 +2798,30 @@ func (x *ComputerSystemWebSocketConsole) Bytes() []byte {
 	return b.Bytes()
 }
 
+// ControlSingleExcerpt is a generated Redfish complex type.
+type ControlSingleExcerpt struct {
+	DataSourceUri   string
+	ControlMode     ControlMode
+	SetPoint        *float64
+	AllowableMax    *float64
+	AllowableMin    *float64
+	Reading         *float64
+	DefaultSetPoint *float64
+}
+
+// Bytes encodes ControlSingleExcerpt as Redfish JSON.
+func (x *ControlSingleExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptString("ControlMode", string(x.ControlMode))
+	b.OptFloat("SetPoint", x.SetPoint)
+	b.OptFloat("AllowableMax", x.AllowableMax)
+	b.OptFloat("AllowableMin", x.AllowableMin)
+	b.OptFloat("Reading", x.Reading)
+	b.OptFloat("DefaultSetPoint", x.DefaultSetPoint)
+	return b.Bytes()
+}
+
 // EnvironmentMetricsActions is a generated Redfish complex type.
 type EnvironmentMetricsActions struct {
 	Oem             *EnvironmentMetricsOemActions
@@ -2854,6 +2995,48 @@ func (x *EthernetInterfaceStatelessAddressAutoConfiguration) Bytes() []byte {
 	b := odata.NewBuilder()
 	b.OptBool("IPv4AutoConfigEnabled", x.IPv4AutoConfigEnabled)
 	b.OptBool("IPv6AutoConfigEnabled", x.IPv6AutoConfigEnabled)
+	return b.Bytes()
+}
+
+// FanActions is a generated Redfish complex type.
+type FanActions struct {
+	Oem *FanOemActions
+}
+
+// Bytes encodes FanActions as Redfish JSON.
+func (x *FanActions) Bytes() []byte {
+	b := odata.NewBuilder()
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	return b.Bytes()
+}
+
+// FanLinks is a generated Redfish complex type.
+type FanLinks struct {
+	Oem            *ResourceOem
+	CoolingChassis []odata.Link
+}
+
+// Bytes encodes FanLinks as Redfish JSON.
+func (x *FanLinks) Bytes() []byte {
+	b := odata.NewBuilder()
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	if len(x.CoolingChassis) > 0 {
+		b.RefArray("CoolingChassis", odata.Strings(x.CoolingChassis))
+	}
+	return b.Bytes()
+}
+
+// FanOemActions is a generated Redfish complex type.
+type FanOemActions struct {
+}
+
+// Bytes encodes FanOemActions as Redfish JSON.
+func (x *FanOemActions) Bytes() []byte {
+	b := odata.NewBuilder()
 	return b.Bytes()
 }
 
@@ -4067,6 +4250,262 @@ type RoleOemActions struct {
 // Bytes encodes RoleOemActions as Redfish JSON.
 func (x *RoleOemActions) Bytes() []byte {
 	b := odata.NewBuilder()
+	return b.Bytes()
+}
+
+// SensorActions is a generated Redfish complex type.
+type SensorActions struct {
+	Oem                       *SensorOemActions
+	ResetMetrics              *odata.ActionTarget // #Sensor.ResetMetrics
+	ResetThresholdsToDefaults *odata.ActionTarget // #Sensor.ResetThresholdsToDefaults
+	ResetToDefaults           *odata.ActionTarget // #Sensor.ResetToDefaults
+}
+
+// Bytes encodes SensorActions as Redfish JSON.
+func (x *SensorActions) Bytes() []byte {
+	b := odata.NewBuilder()
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	if x.ResetMetrics != nil {
+		b.Raw("#Sensor.ResetMetrics", x.ResetMetrics.Bytes())
+	}
+	if x.ResetThresholdsToDefaults != nil {
+		b.Raw("#Sensor.ResetThresholdsToDefaults", x.ResetThresholdsToDefaults.Bytes())
+	}
+	if x.ResetToDefaults != nil {
+		b.Raw("#Sensor.ResetToDefaults", x.ResetToDefaults.Bytes())
+	}
+	return b.Bytes()
+}
+
+// SensorCurrentExcerpt is a generated Redfish complex type.
+type SensorCurrentExcerpt struct {
+	DataSourceUri string
+	Reading       *float64
+	CrestFactor   *float64
+	THDPercent    *float64
+}
+
+// Bytes encodes SensorCurrentExcerpt as Redfish JSON.
+func (x *SensorCurrentExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptFloat("CrestFactor", x.CrestFactor)
+	b.OptFloat("THDPercent", x.THDPercent)
+	return b.Bytes()
+}
+
+// SensorEnergykWhExcerpt is a generated Redfish complex type.
+type SensorEnergykWhExcerpt struct {
+	DataSourceUri   string
+	Reading         *float64
+	SensorResetTime string
+	LifetimeReading *float64
+	ApparentkVAh    *float64
+	ReactivekVARh   *float64
+}
+
+// Bytes encodes SensorEnergykWhExcerpt as Redfish JSON.
+func (x *SensorEnergykWhExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptString("SensorResetTime", x.SensorResetTime)
+	b.OptFloat("LifetimeReading", x.LifetimeReading)
+	b.OptFloat("ApparentkVAh", x.ApparentkVAh)
+	b.OptFloat("ReactivekVARh", x.ReactivekVARh)
+	return b.Bytes()
+}
+
+// SensorExcerpt is a generated Redfish complex type.
+type SensorExcerpt struct {
+	DataSourceUri string
+	Reading       *float64
+}
+
+// Bytes encodes SensorExcerpt as Redfish JSON.
+func (x *SensorExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	return b.Bytes()
+}
+
+// SensorFanArrayExcerpt is a generated Redfish complex type.
+type SensorFanArrayExcerpt struct {
+	DataSourceUri      string
+	Reading            *float64
+	PhysicalContext    PhysicalContext
+	PhysicalSubContext PhysicalContextPhysicalSubContext
+	SpeedRPM           *float64
+	DeviceName         string
+}
+
+// Bytes encodes SensorFanArrayExcerpt as Redfish JSON.
+func (x *SensorFanArrayExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptString("PhysicalContext", string(x.PhysicalContext))
+	b.OptString("PhysicalSubContext", string(x.PhysicalSubContext))
+	b.OptFloat("SpeedRPM", x.SpeedRPM)
+	b.OptString("DeviceName", x.DeviceName)
+	return b.Bytes()
+}
+
+// SensorFanExcerpt is a generated Redfish complex type.
+type SensorFanExcerpt struct {
+	DataSourceUri string
+	Reading       *float64
+	SpeedRPM      *float64
+}
+
+// Bytes encodes SensorFanExcerpt as Redfish JSON.
+func (x *SensorFanExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptFloat("SpeedRPM", x.SpeedRPM)
+	return b.Bytes()
+}
+
+// SensorLinks is a generated Redfish complex type.
+type SensorLinks struct {
+	Oem                *ResourceOem
+	AssociatedControls []odata.Link
+}
+
+// Bytes encodes SensorLinks as Redfish JSON.
+func (x *SensorLinks) Bytes() []byte {
+	b := odata.NewBuilder()
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	if len(x.AssociatedControls) > 0 {
+		b.RefArray("AssociatedControls", odata.Strings(x.AssociatedControls))
+	}
+	return b.Bytes()
+}
+
+// SensorOemActions is a generated Redfish complex type.
+type SensorOemActions struct {
+}
+
+// Bytes encodes SensorOemActions as Redfish JSON.
+func (x *SensorOemActions) Bytes() []byte {
+	b := odata.NewBuilder()
+	return b.Bytes()
+}
+
+// SensorPowerExcerpt is a generated Redfish complex type.
+type SensorPowerExcerpt struct {
+	DataSourceUri     string
+	Reading           *float64
+	ApparentVA        *float64
+	ReactiveVAR       *float64
+	PowerFactor       *float64
+	PhaseAngleDegrees *float64
+}
+
+// Bytes encodes SensorPowerExcerpt as Redfish JSON.
+func (x *SensorPowerExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptFloat("ApparentVA", x.ApparentVA)
+	b.OptFloat("ReactiveVAR", x.ReactiveVAR)
+	b.OptFloat("PowerFactor", x.PowerFactor)
+	b.OptFloat("PhaseAngleDegrees", x.PhaseAngleDegrees)
+	return b.Bytes()
+}
+
+// SensorThreshold is a generated Redfish complex type.
+type SensorThreshold struct {
+	Reading            *float64
+	Activation         SensorThresholdActivation
+	DwellTime          string
+	HysteresisReading  *float64
+	HysteresisDuration string
+}
+
+// Bytes encodes SensorThreshold as Redfish JSON.
+func (x *SensorThreshold) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptFloat("Reading", x.Reading)
+	b.OptString("Activation", string(x.Activation))
+	b.OptString("DwellTime", x.DwellTime)
+	b.OptFloat("HysteresisReading", x.HysteresisReading)
+	b.OptString("HysteresisDuration", x.HysteresisDuration)
+	return b.Bytes()
+}
+
+// SensorThresholds is a generated Redfish complex type.
+type SensorThresholds struct {
+	UpperCaution      *SensorThreshold
+	UpperCritical     *SensorThreshold
+	UpperFatal        *SensorThreshold
+	LowerCaution      *SensorThreshold
+	LowerCritical     *SensorThreshold
+	LowerFatal        *SensorThreshold
+	UpperCautionUser  *SensorThreshold
+	UpperCriticalUser *SensorThreshold
+	LowerCautionUser  *SensorThreshold
+	LowerCriticalUser *SensorThreshold
+}
+
+// Bytes encodes SensorThresholds as Redfish JSON.
+func (x *SensorThresholds) Bytes() []byte {
+	b := odata.NewBuilder()
+	if x.UpperCaution != nil {
+		b.Raw("UpperCaution", x.UpperCaution.Bytes())
+	}
+	if x.UpperCritical != nil {
+		b.Raw("UpperCritical", x.UpperCritical.Bytes())
+	}
+	if x.UpperFatal != nil {
+		b.Raw("UpperFatal", x.UpperFatal.Bytes())
+	}
+	if x.LowerCaution != nil {
+		b.Raw("LowerCaution", x.LowerCaution.Bytes())
+	}
+	if x.LowerCritical != nil {
+		b.Raw("LowerCritical", x.LowerCritical.Bytes())
+	}
+	if x.LowerFatal != nil {
+		b.Raw("LowerFatal", x.LowerFatal.Bytes())
+	}
+	if x.UpperCautionUser != nil {
+		b.Raw("UpperCautionUser", x.UpperCautionUser.Bytes())
+	}
+	if x.UpperCriticalUser != nil {
+		b.Raw("UpperCriticalUser", x.UpperCriticalUser.Bytes())
+	}
+	if x.LowerCautionUser != nil {
+		b.Raw("LowerCautionUser", x.LowerCautionUser.Bytes())
+	}
+	if x.LowerCriticalUser != nil {
+		b.Raw("LowerCriticalUser", x.LowerCriticalUser.Bytes())
+	}
+	return b.Bytes()
+}
+
+// SensorVoltageExcerpt is a generated Redfish complex type.
+type SensorVoltageExcerpt struct {
+	DataSourceUri string
+	Reading       *float64
+	CrestFactor   *float64
+	THDPercent    *float64
+}
+
+// Bytes encodes SensorVoltageExcerpt as Redfish JSON.
+func (x *SensorVoltageExcerpt) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.OptString("DataSourceUri", x.DataSourceUri)
+	b.OptFloat("Reading", x.Reading)
+	b.OptFloat("CrestFactor", x.CrestFactor)
+	b.OptFloat("THDPercent", x.THDPercent)
 	return b.Bytes()
 }
 
@@ -9135,7 +9574,7 @@ type PowerSubsystem struct {
 	Links                     *PowerSubsystemLinks
 	PowerSupplies             odata.Link
 	Batteries                 odata.Link
-	MaxRampRateWattsPerSecond odata.Link
+	MaxRampRateWattsPerSecond *ControlSingleExcerpt
 }
 
 // Bytes encodes PowerSubsystem as a Redfish JSON resource.
@@ -9179,8 +9618,8 @@ func (x *PowerSubsystem) Bytes() []byte {
 	if x.Batteries != "" {
 		b.Ref("Batteries", string(x.Batteries))
 	}
-	if x.MaxRampRateWattsPerSecond != "" {
-		b.Ref("MaxRampRateWattsPerSecond", string(x.MaxRampRateWattsPerSecond))
+	if x.MaxRampRateWattsPerSecond != nil {
+		b.Raw("MaxRampRateWattsPerSecond", x.MaxRampRateWattsPerSecond.Bytes())
 	}
 	return b.Bytes()
 }
@@ -9241,6 +9680,662 @@ func RegisterSensorCollection(mux *http.ServeMux, p SensorCollectionProvider) {
 	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors", h)
 }
 
+// Sensor: The `Sensor` schema describes a sensor and its properties.
+type Sensor struct {
+	ODataID                            string // @odata.id of this resource instance
+	Oem                                *ResourceOem
+	Id                                 string
+	Description                        string
+	Name                               string
+	ReadingType                        SensorReadingType
+	Status                             *ResourceStatus
+	Reading                            *float64
+	ReadingUnits                       string
+	PhysicalContext                    PhysicalContext
+	PhysicalSubContext                 PhysicalContextPhysicalSubContext
+	PeakReading                        *float64
+	MaxAllowableOperatingValue         *float64
+	MinAllowableOperatingValue         *float64
+	AdjustedMaxAllowableOperatingValue *float64
+	AdjustedMinAllowableOperatingValue *float64
+	ApparentVA                         *float64
+	ReactiveVAR                        *float64
+	PowerFactor                        *float64
+	LoadPercent                        *float64
+	Location                           *ResourceLocation
+	ElectricalContext                  SensorElectricalContext
+	VoltageType                        SensorVoltageType
+	Thresholds                         *SensorThresholds
+	ReadingRangeMax                    *float64
+	ReadingRangeMin                    *float64
+	Precision                          *float64
+	Accuracy                           *float64
+	SensingFrequency                   *float64
+	PeakReadingTime                    string
+	SensorResetTime                    string
+	Actions                            *SensorActions
+	CrestFactor                        *float64
+	THDPercent                         *float64
+	LifetimeReading                    *float64
+	SensingInterval                    string
+	ReadingTime                        string
+	Implementation                     SensorImplementationType
+	SpeedRPM                           *float64
+	Links                              *SensorLinks
+	SensorGroup                        *RedundancyRedundantGroup
+	LowestReading                      *float64
+	LowestReadingTime                  string
+	AverageReading                     *float64
+	AveragingInterval                  string
+	AveragingIntervalAchieved          *bool
+	Calibration                        *float64
+	CalibrationTime                    string
+	ApparentkVAh                       *float64
+	ReactivekVARh                      *float64
+	PhaseAngleDegrees                  *float64
+	ReadingBasis                       SensorReadingBasisType
+	ReadingAccuracy                    *float64
+	Manufacturer                       string
+	Model                              string
+	SKU                                string
+	SerialNumber                       string
+	PartNumber                         string
+	SparePartNumber                    string
+	UserLabel                          string
+	LifetimeStartDateTime              string
+	Enabled                            *bool
+	PeakIntervalReading                *float64
+	LowestIntervalReading              *float64
+	RelatedItem                        []odata.Link
+}
+
+// Bytes encodes Sensor as a Redfish JSON resource.
+func (x *Sensor) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.String("@odata.type", "#Sensor.v1_14_0.Sensor")
+	b.String("@odata.id", x.ODataID)
+	b.String("@odata.context", odata.Context("Sensor.Sensor"))
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	b.String("Id", x.Id)
+	b.OptString("Description", x.Description)
+	b.String("Name", x.Name)
+	b.OptString("ReadingType", string(x.ReadingType))
+	if x.Status != nil {
+		b.Raw("Status", x.Status.Bytes())
+	}
+	b.OptFloat("Reading", x.Reading)
+	b.OptString("ReadingUnits", x.ReadingUnits)
+	b.OptString("PhysicalContext", string(x.PhysicalContext))
+	b.OptString("PhysicalSubContext", string(x.PhysicalSubContext))
+	b.OptFloat("PeakReading", x.PeakReading)
+	b.OptFloat("MaxAllowableOperatingValue", x.MaxAllowableOperatingValue)
+	b.OptFloat("MinAllowableOperatingValue", x.MinAllowableOperatingValue)
+	b.OptFloat("AdjustedMaxAllowableOperatingValue", x.AdjustedMaxAllowableOperatingValue)
+	b.OptFloat("AdjustedMinAllowableOperatingValue", x.AdjustedMinAllowableOperatingValue)
+	b.OptFloat("ApparentVA", x.ApparentVA)
+	b.OptFloat("ReactiveVAR", x.ReactiveVAR)
+	b.OptFloat("PowerFactor", x.PowerFactor)
+	b.OptFloat("LoadPercent", x.LoadPercent)
+	if x.Location != nil {
+		b.Raw("Location", x.Location.Bytes())
+	}
+	b.OptString("ElectricalContext", string(x.ElectricalContext))
+	b.OptString("VoltageType", string(x.VoltageType))
+	if x.Thresholds != nil {
+		b.Raw("Thresholds", x.Thresholds.Bytes())
+	}
+	b.OptFloat("ReadingRangeMax", x.ReadingRangeMax)
+	b.OptFloat("ReadingRangeMin", x.ReadingRangeMin)
+	b.OptFloat("Precision", x.Precision)
+	b.OptFloat("Accuracy", x.Accuracy)
+	b.OptFloat("SensingFrequency", x.SensingFrequency)
+	b.OptString("PeakReadingTime", x.PeakReadingTime)
+	b.OptString("SensorResetTime", x.SensorResetTime)
+	if x.Actions != nil {
+		b.Raw("Actions", x.Actions.Bytes())
+	}
+	b.OptFloat("CrestFactor", x.CrestFactor)
+	b.OptFloat("THDPercent", x.THDPercent)
+	b.OptFloat("LifetimeReading", x.LifetimeReading)
+	b.OptString("SensingInterval", x.SensingInterval)
+	b.OptString("ReadingTime", x.ReadingTime)
+	b.OptString("Implementation", string(x.Implementation))
+	b.OptFloat("SpeedRPM", x.SpeedRPM)
+	if x.Links != nil {
+		b.Raw("Links", x.Links.Bytes())
+	}
+	if x.SensorGroup != nil {
+		b.Raw("SensorGroup", x.SensorGroup.Bytes())
+	}
+	b.OptFloat("LowestReading", x.LowestReading)
+	b.OptString("LowestReadingTime", x.LowestReadingTime)
+	b.OptFloat("AverageReading", x.AverageReading)
+	b.OptString("AveragingInterval", x.AveragingInterval)
+	b.OptBool("AveragingIntervalAchieved", x.AveragingIntervalAchieved)
+	b.OptFloat("Calibration", x.Calibration)
+	b.OptString("CalibrationTime", x.CalibrationTime)
+	b.OptFloat("ApparentkVAh", x.ApparentkVAh)
+	b.OptFloat("ReactivekVARh", x.ReactivekVARh)
+	b.OptFloat("PhaseAngleDegrees", x.PhaseAngleDegrees)
+	b.OptString("ReadingBasis", string(x.ReadingBasis))
+	b.OptFloat("ReadingAccuracy", x.ReadingAccuracy)
+	b.OptString("Manufacturer", x.Manufacturer)
+	b.OptString("Model", x.Model)
+	b.OptString("SKU", x.SKU)
+	b.OptString("SerialNumber", x.SerialNumber)
+	b.OptString("PartNumber", x.PartNumber)
+	b.OptString("SparePartNumber", x.SparePartNumber)
+	b.OptString("UserLabel", x.UserLabel)
+	b.OptString("LifetimeStartDateTime", x.LifetimeStartDateTime)
+	b.OptBool("Enabled", x.Enabled)
+	b.OptFloat("PeakIntervalReading", x.PeakIntervalReading)
+	b.OptFloat("LowestIntervalReading", x.LowestIntervalReading)
+	if len(x.RelatedItem) > 0 {
+		b.RefArray("RelatedItem", odata.Strings(x.RelatedItem))
+	}
+	return b.Bytes()
+}
+
+// SensorPatch holds the writable properties of Sensor present in a PATCH body.
+type SensorPatch struct {
+	PhysicalContext    *PhysicalContext
+	PhysicalSubContext *PhysicalContextPhysicalSubContext
+	AveragingInterval  *string
+	Calibration        *float64
+	CalibrationTime    *string
+	UserLabel          *string
+	Enabled            *bool
+}
+
+// UnmarshalJSON parses the known properties of a SensorPatch body,
+// ignoring unknown and null-valued properties. Data must hold one JSON
+// object and nothing after it.
+func (p *SensorPatch) UnmarshalJSON(data []byte) error {
+	dec := jsontext.NewDecoder(bytes.NewReader(data))
+	if t, err := dec.ReadToken(); err != nil || t.Kind() != '{' {
+		if err != nil {
+			return err
+		}
+		return errPatchType
+	}
+	for {
+		nameTok, err := dec.ReadToken()
+		if err != nil {
+			return err
+		}
+		if nameTok.Kind() == '}' {
+			break
+		}
+		name := nameTok.String()
+		if dec.PeekKind() == 'n' {
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+			continue
+		}
+		switch name {
+		case "PhysicalContext":
+			v, err := patchReadString(dec)
+			if err != nil {
+				return err
+			}
+			ev := PhysicalContext(v)
+			p.PhysicalContext = &ev
+		case "PhysicalSubContext":
+			v, err := patchReadString(dec)
+			if err != nil {
+				return err
+			}
+			ev := PhysicalContextPhysicalSubContext(v)
+			p.PhysicalSubContext = &ev
+		case "AveragingInterval":
+			v, err := patchReadString(dec)
+			if err != nil {
+				return err
+			}
+			p.AveragingInterval = &v
+		case "Calibration":
+			v, err := patchReadFloat(dec)
+			if err != nil {
+				return err
+			}
+			p.Calibration = &v
+		case "CalibrationTime":
+			v, err := patchReadString(dec)
+			if err != nil {
+				return err
+			}
+			p.CalibrationTime = &v
+		case "UserLabel":
+			v, err := patchReadString(dec)
+			if err != nil {
+				return err
+			}
+			p.UserLabel = &v
+		case "Enabled":
+			v, err := patchReadBool(dec)
+			if err != nil {
+				return err
+			}
+			p.Enabled = &v
+		default:
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+		}
+	}
+	return patchReadEnd(dec)
+}
+
+// SensorProvider supplies the Sensor resource.
+type SensorProvider interface {
+	GetSensor(ctx context.Context, p server.Params) (*Sensor, error)
+	PatchSensor(ctx context.Context, p server.Params, patch *SensorPatch) (*Sensor, error)
+}
+
+// RegisterSensor wires the Sensor resource into mux. It links into a binary
+// only when referenced, so unused resources are removed by the linker.
+//
+// PATCH requests registered here run one at a time: the If-Match
+// precondition is checked against GetSensor and still holds
+// when PatchSensor runs. Changes the provider makes by other
+// paths are not serialized with them.
+func RegisterSensor(mux *http.ServeMux, p SensorProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		res, err := p.GetSensor(r.Context(), prm)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		if res == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if res.ODataID == "" {
+			res.ODataID = prm.Path()
+		}
+		server.WriteResource(w, res)
+	}
+	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/Sensors/{SensorId}", h)
+	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/RackPDUs/{PowerDistributionId}/Sensors/{SensorId}", h)
+	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/FloorPDUs/{PowerDistributionId}/Sensors/{SensorId}", h)
+	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/Switchgear/{PowerDistributionId}/Sensors/{SensorId}", h)
+	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/TransferSwitches/{PowerDistributionId}/Sensors/{SensorId}", h)
+	server.Handle(mux, http.MethodGet, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors/{SensorId}", h)
+	var mu sync.Mutex
+	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		body, err := server.ReadPatchBody(r)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		var patch SensorPatch
+		if err := patch.UnmarshalJSON(body); err != nil {
+			server.BadRequest(w, odata.MsgMalformedJSON, "The request body was not valid JSON.")
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		cur, err := p.GetSensor(r.Context(), prm)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		if cur == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if cur.ODataID == "" {
+			cur.ODataID = prm.Path()
+		}
+		if !server.CheckIfMatch(r, cur.Bytes()) {
+			server.PreconditionFailed(w)
+			return
+		}
+		ignored, err := server.CheckPatch(body, []string{"PhysicalContext", "PhysicalSubContext", "AveragingInterval", "Calibration", "CalibrationTime", "UserLabel", "Enabled"}, []string{"Oem", "Id", "Description", "Name", "ReadingType", "Status", "Reading", "ReadingUnits", "PeakReading", "MaxAllowableOperatingValue", "MinAllowableOperatingValue", "AdjustedMaxAllowableOperatingValue", "AdjustedMinAllowableOperatingValue", "ApparentVA", "ReactiveVAR", "PowerFactor", "LoadPercent", "Location", "ElectricalContext", "VoltageType", "Thresholds", "ReadingRangeMax", "ReadingRangeMin", "Precision", "Accuracy", "SensingFrequency", "PeakReadingTime", "SensorResetTime", "Actions", "CrestFactor", "THDPercent", "LifetimeReading", "SensingInterval", "ReadingTime", "Implementation", "SpeedRPM", "Links", "SensorGroup", "LowestReading", "LowestReadingTime", "AverageReading", "AveragingIntervalAchieved", "ApparentkVAh", "ReactivekVARh", "PhaseAngleDegrees", "ReadingBasis", "ReadingAccuracy", "Manufacturer", "Model", "SKU", "SerialNumber", "PartNumber", "SparePartNumber", "LifetimeStartDateTime", "PeakIntervalReading", "LowestIntervalReading", "RelatedItem"})
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchSensor(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
+			return
+		}
+		if updated == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if updated.ODataID == "" {
+			updated.ODataID = prm.Path()
+		}
+		server.WritePatched(w, updated, ignored)
+	}
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/Chassis/{ChassisId}/Sensors/{SensorId}", ph)
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/PowerEquipment/RackPDUs/{PowerDistributionId}/Sensors/{SensorId}", ph)
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/PowerEquipment/FloorPDUs/{PowerDistributionId}/Sensors/{SensorId}", ph)
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/PowerEquipment/Switchgear/{PowerDistributionId}/Sensors/{SensorId}", ph)
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/PowerEquipment/TransferSwitches/{PowerDistributionId}/Sensors/{SensorId}", ph)
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors/{SensorId}", ph)
+}
+
+// SensorResetMetricsParameters holds the input parameters of the #Sensor.ResetMetrics action (none defined).
+type SensorResetMetricsParameters struct{}
+
+// ResetMetricsSensorProvider performs the #Sensor.ResetMetrics action.
+type ResetMetricsSensorProvider interface {
+	ResetMetricsSensor(ctx context.Context, p server.Params, params *SensorResetMetricsParameters) (*server.ActionResult, error)
+}
+
+// RegisterResetMetricsSensor wires a POST handler for the #Sensor.ResetMetrics action into mux.
+func RegisterResetMetricsSensor(mux *http.ServeMux, p ResetMetricsSensorProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		var params SensorResetMetricsParameters
+		res, err := p.ResetMetricsSensor(r.Context(), prm, &params)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		server.WriteActionResult(w, res)
+	}
+	server.Handle(mux, http.MethodPost, "/redfish/v1/Chassis/{ChassisId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/RackPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/FloorPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/Switchgear/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/TransferSwitches/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetMetrics", h)
+}
+
+// SensorResetThresholdsToDefaultsParameters holds the input parameters of the #Sensor.ResetThresholdsToDefaults action (none defined).
+type SensorResetThresholdsToDefaultsParameters struct{}
+
+// ResetThresholdsToDefaultsSensorProvider performs the #Sensor.ResetThresholdsToDefaults action.
+type ResetThresholdsToDefaultsSensorProvider interface {
+	ResetThresholdsToDefaultsSensor(ctx context.Context, p server.Params, params *SensorResetThresholdsToDefaultsParameters) (*server.ActionResult, error)
+}
+
+// RegisterResetThresholdsToDefaultsSensor wires a POST handler for the #Sensor.ResetThresholdsToDefaults action into mux.
+func RegisterResetThresholdsToDefaultsSensor(mux *http.ServeMux, p ResetThresholdsToDefaultsSensorProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		var params SensorResetThresholdsToDefaultsParameters
+		res, err := p.ResetThresholdsToDefaultsSensor(r.Context(), prm, &params)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		server.WriteActionResult(w, res)
+	}
+	server.Handle(mux, http.MethodPost, "/redfish/v1/Chassis/{ChassisId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/RackPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/FloorPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/Switchgear/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/TransferSwitches/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetThresholdsToDefaults", h)
+}
+
+// SensorResetToDefaultsParameters holds the input parameters of the #Sensor.ResetToDefaults action (none defined).
+type SensorResetToDefaultsParameters struct{}
+
+// ResetToDefaultsSensorProvider performs the #Sensor.ResetToDefaults action.
+type ResetToDefaultsSensorProvider interface {
+	ResetToDefaultsSensor(ctx context.Context, p server.Params, params *SensorResetToDefaultsParameters) (*server.ActionResult, error)
+}
+
+// RegisterResetToDefaultsSensor wires a POST handler for the #Sensor.ResetToDefaults action into mux.
+func RegisterResetToDefaultsSensor(mux *http.ServeMux, p ResetToDefaultsSensorProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		var params SensorResetToDefaultsParameters
+		res, err := p.ResetToDefaultsSensor(r.Context(), prm, &params)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		server.WriteActionResult(w, res)
+	}
+	server.Handle(mux, http.MethodPost, "/redfish/v1/Chassis/{ChassisId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/RackPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/FloorPDUs/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/Switchgear/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/TransferSwitches/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+	server.Handle(mux, http.MethodPost, "/redfish/v1/PowerEquipment/PowerShelves/{PowerDistributionId}/Sensors/{SensorId}/Actions/Sensor.ResetToDefaults", h)
+}
+
+// FanCollectionProvider lists the members of the FanCollection collection by @odata.id.
+type FanCollectionProvider interface {
+	ListFan(ctx context.Context, p server.Params) ([]string, error)
+}
+
+// RegisterFanCollection wires the FanCollection collection into mux.
+func RegisterFanCollection(mux *http.ServeMux, p FanCollectionProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		ids, err := p.ListFan(r.Context(), prm)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		c := odata.Collection{
+			ODataType:    "#FanCollection.FanCollection",
+			ODataID:      prm.Path(),
+			ODataContext: odata.Context("FanCollection.FanCollection"),
+			Name:         "Fan Collection",
+			Members:      ids,
+		}
+		server.WriteResource(w, c)
+	}
+	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem/Fans", h)
+}
+
+// Fan: The `Fan` schema describes a cooling fan unit for a computer system or similar devices contained within a chassis.
+type Fan struct {
+	ODataID                 string // @odata.id of this resource instance
+	Oem                     *ResourceOem
+	Id                      string
+	Description             string
+	Name                    string
+	PhysicalContext         PhysicalContext
+	Status                  *ResourceStatus
+	Manufacturer            string
+	Model                   string
+	SerialNumber            string
+	PartNumber              string
+	SparePartNumber         string
+	Location                *ResourceLocation
+	LocationIndicatorActive *bool
+	HotPluggable            *bool
+	Actions                 *FanActions
+	Links                   *FanLinks
+	Replaceable             *bool
+	FanDiameterMm           *int64
+	RatedSpeedRPM           *int64
+	RatedSecondarySpeedRPM  *int64
+	SpeedPercent            *SensorFanExcerpt
+	Assembly                odata.Link
+	PowerWatts              *SensorPowerExcerpt
+	SecondarySpeedPercent   *SensorFanExcerpt
+}
+
+// Bytes encodes Fan as a Redfish JSON resource.
+func (x *Fan) Bytes() []byte {
+	b := odata.NewBuilder()
+	b.String("@odata.type", "#Fan.v1_6_0.Fan")
+	b.String("@odata.id", x.ODataID)
+	b.String("@odata.context", odata.Context("Fan.Fan"))
+	if x.Oem != nil {
+		b.Raw("Oem", x.Oem.Bytes())
+	}
+	b.String("Id", x.Id)
+	b.OptString("Description", x.Description)
+	b.String("Name", x.Name)
+	b.OptString("PhysicalContext", string(x.PhysicalContext))
+	if x.Status != nil {
+		b.Raw("Status", x.Status.Bytes())
+	}
+	b.OptString("Manufacturer", x.Manufacturer)
+	b.OptString("Model", x.Model)
+	b.OptString("SerialNumber", x.SerialNumber)
+	b.OptString("PartNumber", x.PartNumber)
+	b.OptString("SparePartNumber", x.SparePartNumber)
+	if x.Location != nil {
+		b.Raw("Location", x.Location.Bytes())
+	}
+	b.OptBool("LocationIndicatorActive", x.LocationIndicatorActive)
+	b.OptBool("HotPluggable", x.HotPluggable)
+	if x.Actions != nil {
+		b.Raw("Actions", x.Actions.Bytes())
+	}
+	if x.Links != nil {
+		b.Raw("Links", x.Links.Bytes())
+	}
+	b.OptBool("Replaceable", x.Replaceable)
+	b.OptInt("FanDiameterMm", x.FanDiameterMm)
+	b.OptInt("RatedSpeedRPM", x.RatedSpeedRPM)
+	b.OptInt("RatedSecondarySpeedRPM", x.RatedSecondarySpeedRPM)
+	if x.SpeedPercent != nil {
+		b.Raw("SpeedPercent", x.SpeedPercent.Bytes())
+	}
+	if x.Assembly != "" {
+		b.Ref("Assembly", string(x.Assembly))
+	}
+	if x.PowerWatts != nil {
+		b.Raw("PowerWatts", x.PowerWatts.Bytes())
+	}
+	if x.SecondarySpeedPercent != nil {
+		b.Raw("SecondarySpeedPercent", x.SecondarySpeedPercent.Bytes())
+	}
+	return b.Bytes()
+}
+
+// FanPatch holds the writable properties of Fan present in a PATCH body.
+type FanPatch struct {
+	LocationIndicatorActive *bool
+}
+
+// UnmarshalJSON parses the known properties of a FanPatch body,
+// ignoring unknown and null-valued properties. Data must hold one JSON
+// object and nothing after it.
+func (p *FanPatch) UnmarshalJSON(data []byte) error {
+	dec := jsontext.NewDecoder(bytes.NewReader(data))
+	if t, err := dec.ReadToken(); err != nil || t.Kind() != '{' {
+		if err != nil {
+			return err
+		}
+		return errPatchType
+	}
+	for {
+		nameTok, err := dec.ReadToken()
+		if err != nil {
+			return err
+		}
+		if nameTok.Kind() == '}' {
+			break
+		}
+		name := nameTok.String()
+		if dec.PeekKind() == 'n' {
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+			continue
+		}
+		switch name {
+		case "LocationIndicatorActive":
+			v, err := patchReadBool(dec)
+			if err != nil {
+				return err
+			}
+			p.LocationIndicatorActive = &v
+		default:
+			if err := dec.SkipValue(); err != nil {
+				return err
+			}
+		}
+	}
+	return patchReadEnd(dec)
+}
+
+// FanProvider supplies the Fan resource.
+type FanProvider interface {
+	GetFan(ctx context.Context, p server.Params) (*Fan, error)
+	PatchFan(ctx context.Context, p server.Params, patch *FanPatch) (*Fan, error)
+}
+
+// RegisterFan wires the Fan resource into mux. It links into a binary
+// only when referenced, so unused resources are removed by the linker.
+//
+// PATCH requests registered here run one at a time: the If-Match
+// precondition is checked against GetFan and still holds
+// when PatchFan runs. Changes the provider makes by other
+// paths are not serialized with them.
+func RegisterFan(mux *http.ServeMux, p FanProvider) {
+	h := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		res, err := p.GetFan(r.Context(), prm)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		if res == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if res.ODataID == "" {
+			res.ODataID = prm.Path()
+		}
+		server.WriteResource(w, res)
+	}
+	server.Handle(mux, http.MethodGet, "/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem/Fans/{FanId}", h)
+	var mu sync.Mutex
+	ph := func(w http.ResponseWriter, r *http.Request, prm server.Params) {
+		body, err := server.ReadPatchBody(r)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		var patch FanPatch
+		if err := patch.UnmarshalJSON(body); err != nil {
+			server.BadRequest(w, odata.MsgMalformedJSON, "The request body was not valid JSON.")
+			return
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		cur, err := p.GetFan(r.Context(), prm)
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		if cur == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if cur.ODataID == "" {
+			cur.ODataID = prm.Path()
+		}
+		if !server.CheckIfMatch(r, cur.Bytes()) {
+			server.PreconditionFailed(w)
+			return
+		}
+		ignored, err := server.CheckPatch(body, []string{"LocationIndicatorActive"}, []string{"Oem", "Id", "Description", "Name", "PhysicalContext", "Status", "Manufacturer", "Model", "SerialNumber", "PartNumber", "SparePartNumber", "Location", "HotPluggable", "Actions", "Links", "Replaceable", "FanDiameterMm", "RatedSpeedRPM", "RatedSecondarySpeedRPM", "SpeedPercent", "Assembly", "PowerWatts", "SecondarySpeedPercent"})
+		if err != nil {
+			server.WriteErr(w, err)
+			return
+		}
+		updated, err := p.PatchFan(r.Context(), prm, &patch)
+		if err != nil {
+			server.WritePatchErr(w, err, ignored)
+			return
+		}
+		if updated == nil {
+			server.NotFound(w, r)
+			return
+		}
+		if updated.ODataID == "" {
+			updated.ODataID = prm.Path()
+		}
+		server.WritePatched(w, updated, ignored)
+	}
+	server.Handle(mux, http.MethodPatch, "/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem/Fans/{FanId}", ph)
+}
+
 // ControlCollectionProvider lists the members of the ControlCollection collection by @odata.id.
 type ControlCollectionProvider interface {
 	ListControl(ctx context.Context, p server.Params) ([]string, error)
@@ -9274,21 +10369,21 @@ type EnvironmentMetrics struct {
 	Description               string
 	Name                      string
 	Actions                   *EnvironmentMetricsActions
-	TemperatureCelsius        odata.Link
-	HumidityPercent           odata.Link
-	FanSpeedsPercent          []odata.Link
-	PowerWatts                odata.Link
-	EnergykWh                 odata.Link
-	PowerLoadPercent          odata.Link
-	PowerLimitWatts           odata.Link
-	DewPointCelsius           odata.Link
-	AbsoluteHumidity          odata.Link
-	EnergyJoules              odata.Link
-	AmbientTemperatureCelsius odata.Link
-	Voltage                   odata.Link
-	CurrentAmps               odata.Link
-	DewPointProximityCelsius  odata.Link
-	BarometricPressureMm      odata.Link
+	TemperatureCelsius        *SensorExcerpt
+	HumidityPercent           *SensorExcerpt
+	FanSpeedsPercent          []SensorFanArrayExcerpt
+	PowerWatts                *SensorPowerExcerpt
+	EnergykWh                 *SensorEnergykWhExcerpt
+	PowerLoadPercent          *SensorExcerpt
+	PowerLimitWatts           *ControlSingleExcerpt
+	DewPointCelsius           *SensorExcerpt
+	AbsoluteHumidity          *SensorExcerpt
+	EnergyJoules              *SensorExcerpt
+	AmbientTemperatureCelsius *SensorExcerpt
+	Voltage                   *SensorVoltageExcerpt
+	CurrentAmps               *SensorCurrentExcerpt
+	DewPointProximityCelsius  *SensorExcerpt
+	BarometricPressureMm      *SensorExcerpt
 }
 
 // Bytes encodes EnvironmentMetrics as a Redfish JSON resource.
@@ -9306,50 +10401,54 @@ func (x *EnvironmentMetrics) Bytes() []byte {
 	if x.Actions != nil {
 		b.Raw("Actions", x.Actions.Bytes())
 	}
-	if x.TemperatureCelsius != "" {
-		b.Ref("TemperatureCelsius", string(x.TemperatureCelsius))
+	if x.TemperatureCelsius != nil {
+		b.Raw("TemperatureCelsius", x.TemperatureCelsius.Bytes())
 	}
-	if x.HumidityPercent != "" {
-		b.Ref("HumidityPercent", string(x.HumidityPercent))
+	if x.HumidityPercent != nil {
+		b.Raw("HumidityPercent", x.HumidityPercent.Bytes())
 	}
-	if len(x.FanSpeedsPercent) > 0 {
-		b.RefArray("FanSpeedsPercent", odata.Strings(x.FanSpeedsPercent))
+	if x.FanSpeedsPercent != nil {
+		items := make([][]byte, len(x.FanSpeedsPercent))
+		for i := range x.FanSpeedsPercent {
+			items[i] = x.FanSpeedsPercent[i].Bytes()
+		}
+		b.RawArray("FanSpeedsPercent", items)
 	}
-	if x.PowerWatts != "" {
-		b.Ref("PowerWatts", string(x.PowerWatts))
+	if x.PowerWatts != nil {
+		b.Raw("PowerWatts", x.PowerWatts.Bytes())
 	}
-	if x.EnergykWh != "" {
-		b.Ref("EnergykWh", string(x.EnergykWh))
+	if x.EnergykWh != nil {
+		b.Raw("EnergykWh", x.EnergykWh.Bytes())
 	}
-	if x.PowerLoadPercent != "" {
-		b.Ref("PowerLoadPercent", string(x.PowerLoadPercent))
+	if x.PowerLoadPercent != nil {
+		b.Raw("PowerLoadPercent", x.PowerLoadPercent.Bytes())
 	}
-	if x.PowerLimitWatts != "" {
-		b.Ref("PowerLimitWatts", string(x.PowerLimitWatts))
+	if x.PowerLimitWatts != nil {
+		b.Raw("PowerLimitWatts", x.PowerLimitWatts.Bytes())
 	}
-	if x.DewPointCelsius != "" {
-		b.Ref("DewPointCelsius", string(x.DewPointCelsius))
+	if x.DewPointCelsius != nil {
+		b.Raw("DewPointCelsius", x.DewPointCelsius.Bytes())
 	}
-	if x.AbsoluteHumidity != "" {
-		b.Ref("AbsoluteHumidity", string(x.AbsoluteHumidity))
+	if x.AbsoluteHumidity != nil {
+		b.Raw("AbsoluteHumidity", x.AbsoluteHumidity.Bytes())
 	}
-	if x.EnergyJoules != "" {
-		b.Ref("EnergyJoules", string(x.EnergyJoules))
+	if x.EnergyJoules != nil {
+		b.Raw("EnergyJoules", x.EnergyJoules.Bytes())
 	}
-	if x.AmbientTemperatureCelsius != "" {
-		b.Ref("AmbientTemperatureCelsius", string(x.AmbientTemperatureCelsius))
+	if x.AmbientTemperatureCelsius != nil {
+		b.Raw("AmbientTemperatureCelsius", x.AmbientTemperatureCelsius.Bytes())
 	}
-	if x.Voltage != "" {
-		b.Ref("Voltage", string(x.Voltage))
+	if x.Voltage != nil {
+		b.Raw("Voltage", x.Voltage.Bytes())
 	}
-	if x.CurrentAmps != "" {
-		b.Ref("CurrentAmps", string(x.CurrentAmps))
+	if x.CurrentAmps != nil {
+		b.Raw("CurrentAmps", x.CurrentAmps.Bytes())
 	}
-	if x.DewPointProximityCelsius != "" {
-		b.Ref("DewPointProximityCelsius", string(x.DewPointProximityCelsius))
+	if x.DewPointProximityCelsius != nil {
+		b.Raw("DewPointProximityCelsius", x.DewPointProximityCelsius.Bytes())
 	}
-	if x.BarometricPressureMm != "" {
-		b.Ref("BarometricPressureMm", string(x.BarometricPressureMm))
+	if x.BarometricPressureMm != nil {
+		b.Raw("BarometricPressureMm", x.BarometricPressureMm.Bytes())
 	}
 	return b.Bytes()
 }
@@ -12383,6 +13482,13 @@ const metadataXML = `<?xml version="1.0" encoding="UTF-8"?>
   <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/EthernetInterfaceCollection_v1.xml">
     <edmx:Include Namespace="EthernetInterfaceCollection"/>
   </edmx:Reference>
+  <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/Fan_v1.xml">
+    <edmx:Include Namespace="Fan"/>
+    <edmx:Include Namespace="Fan.v1_6_0"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/FanCollection_v1.xml">
+    <edmx:Include Namespace="FanCollection"/>
+  </edmx:Reference>
   <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/LogEntry_v1.xml">
     <edmx:Include Namespace="LogEntry"/>
     <edmx:Include Namespace="LogEntry.v1_22_0"/>
@@ -12425,6 +13531,10 @@ const metadataXML = `<?xml version="1.0" encoding="UTF-8"?>
   </edmx:Reference>
   <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/RoleCollection_v1.xml">
     <edmx:Include Namespace="RoleCollection"/>
+  </edmx:Reference>
+  <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/Sensor_v1.xml">
+    <edmx:Include Namespace="Sensor"/>
+    <edmx:Include Namespace="Sensor.v1_14_0"/>
   </edmx:Reference>
   <edmx:Reference Uri="http://redfish.dmtf.org/schemas/v1/SensorCollection_v1.xml">
     <edmx:Include Namespace="SensorCollection"/>
@@ -12479,7 +13589,7 @@ const metadataXML = `<?xml version="1.0" encoding="UTF-8"?>
 `
 
 // odataServiceDoc is the /redfish/v1/odata service document.
-const odataServiceDoc = `{"@odata.context":"/redfish/v1/$metadata","@odata.id":"/redfish/v1/odata","value":[{"name":"Service","kind":"Singleton","url":"/redfish/v1/"},{"name":"Sessions","kind":"Singleton","url":"/redfish/v1/SessionService/Sessions"},{"name":"Chassis","kind":"Singleton","url":"/redfish/v1/Chassis"},{"name":"Systems","kind":"Singleton","url":"/redfish/v1/Systems"},{"name":"Managers","kind":"Singleton","url":"/redfish/v1/Managers"},{"name":"Accounts","kind":"Singleton","url":"/redfish/v1/AccountService/Accounts"},{"name":"Roles","kind":"Singleton","url":"/redfish/v1/AccountService/Roles"},{"name":"Sensors","kind":"Singleton","url":"/redfish/v1/Chassis/{ChassisId}/Sensors"},{"name":"Controls","kind":"Singleton","url":"/redfish/v1/Chassis/{ChassisId}/Controls"},{"name":"EthernetInterfaces","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/EthernetInterfaces"},{"name":"LogServices","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/LogServices"},{"name":"Entries","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/LogServices/{LogServiceId}/Entries"},{"name":"SoftwareInventory","kind":"Singleton","url":"/redfish/v1/UpdateService/SoftwareInventory"},{"name":"Tasks","kind":"Singleton","url":"/redfish/v1/TaskService/Tasks"}]}`
+const odataServiceDoc = `{"@odata.context":"/redfish/v1/$metadata","@odata.id":"/redfish/v1/odata","value":[{"name":"Service","kind":"Singleton","url":"/redfish/v1/"},{"name":"Sessions","kind":"Singleton","url":"/redfish/v1/SessionService/Sessions"},{"name":"Chassis","kind":"Singleton","url":"/redfish/v1/Chassis"},{"name":"Systems","kind":"Singleton","url":"/redfish/v1/Systems"},{"name":"Managers","kind":"Singleton","url":"/redfish/v1/Managers"},{"name":"Accounts","kind":"Singleton","url":"/redfish/v1/AccountService/Accounts"},{"name":"Roles","kind":"Singleton","url":"/redfish/v1/AccountService/Roles"},{"name":"Sensors","kind":"Singleton","url":"/redfish/v1/Chassis/{ChassisId}/Sensors"},{"name":"Fans","kind":"Singleton","url":"/redfish/v1/Chassis/{ChassisId}/ThermalSubsystem/Fans"},{"name":"Controls","kind":"Singleton","url":"/redfish/v1/Chassis/{ChassisId}/Controls"},{"name":"EthernetInterfaces","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/EthernetInterfaces"},{"name":"LogServices","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/LogServices"},{"name":"Entries","kind":"Singleton","url":"/redfish/v1/Managers/{ManagerId}/LogServices/{LogServiceId}/Entries"},{"name":"SoftwareInventory","kind":"Singleton","url":"/redfish/v1/UpdateService/SoftwareInventory"},{"name":"Tasks","kind":"Singleton","url":"/redfish/v1/TaskService/Tasks"}]}`
 
 // RegisterMetadata serves the service metadata document at /redfish/v1/$metadata.
 func RegisterMetadata(mux *http.ServeMux) {

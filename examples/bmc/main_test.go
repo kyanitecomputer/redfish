@@ -509,3 +509,24 @@ func TestPushUpdate(t *testing.T) {
 		t.Errorf("task = %v", task)
 	}
 }
+
+// TestSensorsAndFans checks that a sensor without a value has no Reading, and
+// that a fan holds a copy of its sensor rather than a link to it.
+func TestSensorsAndFans(t *testing.T) {
+	srv := newServer(t)
+	const chassis = "/redfish/v1/Chassis/1"
+	if n := getJSON(t, srv.URL, chassis+"/Sensors")["Members@odata.count"]; n != 3.0 {
+		t.Errorf("%v sensors, want 3", n)
+	}
+	cpu := getJSON(t, srv.URL, chassis+"/Sensors/cpu")
+	if cpu["Reading"] != 48.5 || cpu["ReadingUnits"] != "Cel" {
+		t.Errorf("cpu = %v %v, want 48.5 Cel", cpu["Reading"], cpu["ReadingUnits"])
+	}
+	if v, ok := getJSON(t, srv.URL, chassis+"/Sensors/inlet")["Reading"]; ok {
+		t.Errorf("the unreadable sensor has the Reading %v", v)
+	}
+	speed, _ := getJSON(t, srv.URL, chassis+"/ThermalSubsystem/Fans/1")["SpeedPercent"].(map[string]any)
+	if speed["Reading"] != 40.0 || speed["SpeedRPM"] != 3200.0 || speed["DataSourceUri"] != chassis+"/Sensors/fan1" {
+		t.Errorf("SpeedPercent = %v", speed)
+	}
+}
