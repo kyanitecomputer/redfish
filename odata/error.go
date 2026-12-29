@@ -24,6 +24,7 @@ const (
 	MsgInsufficientPrivilege         = "Base.1.0.InsufficientPrivilege"
 	MsgCreateLimitReachedForResource = "Base.1.0.CreateLimitReachedForResource"
 	MsgResourceAlreadyExists         = "Base.1.0.ResourceAlreadyExists"
+	MsgResourceInStandby             = "Base.1.0.ResourceInStandby"
 	MsgResourceCannotBeDeleted       = "Base.1.0.ResourceCannotBeDeleted"
 	MsgPropertyMissing               = "Base.1.0.PropertyMissing"
 	MsgPropertyValueTypeError        = "Base.1.0.PropertyValueTypeError"
