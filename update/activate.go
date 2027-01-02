@@ -83,7 +83,7 @@ func (s *Service) ActivateUpdateService(ctx context.Context, params *gen.UpdateS
 			return nil, unsupported("activation")
 		}
 	}
-	return s.activate(images, nil)
+	return s.activate(ctx, images, nil)
 }
 
 // ActivateSoftwareInventory implements gen.ActivateSoftwareInventoryProvider:
@@ -106,15 +106,15 @@ func (s *Service) ActivateSoftwareInventory(ctx context.Context, p server.Params
 	if act, ok := activatorOf(s.backend); !ok || !canActivate(ctx, act, image) {
 		return nil, unsupported("activation")
 	}
-	return s.activate([]string{image}, odata.Strings(params.Targets))
+	return s.activate(ctx, []string{image}, odata.Strings(params.Targets))
 }
 
-func (s *Service) activate(images, devices []string) (*server.ActionResult, error) {
+func (s *Service) activate(ctx context.Context, images, devices []string) (*server.ActionResult, error) {
 	act, ok := activatorOf(s.backend)
 	if !ok {
 		return nil, unsupported("activation")
 	}
-	return s.start("Activate", func(ctx context.Context, progress func(int)) error {
+	return s.start(ctx, "Activate", func(ctx context.Context, progress func(int)) error {
 		return act.Activate(ctx, images, devices, progress)
 	})
 }

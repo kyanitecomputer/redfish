@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -73,7 +74,13 @@ func (s *Service) servePush(w http.ResponseWriter, r *http.Request, _ server.Par
 				server.BadRequest(w, odata.MsgMalformedJSON, "The UpdateParameters part was not valid JSON.")
 				return
 			}
+			at, err := applyTime(body)
+			if err != nil {
+				server.WriteErr(w, err)
+				return
+			}
 			req = Request{
+				ApplyTime:      at,
 				Targets:        p.Targets,
 				ExcludeTargets: p.ExcludeTargets,
 				ForceUpdate:    p.ForceUpdate != nil && *p.ForceUpdate,
@@ -94,7 +101,7 @@ func (s *Service) servePush(w http.ResponseWriter, r *http.Request, _ server.Par
 	}
 
 	pr, pw := io.Pipe()
-	res, err := s.start("Multipart Update", func(ctx context.Context, progress func(int)) error {
+	res, err := s.start(r.Context(), "Multipart Update", func(ctx context.Context, progress func(int)) error {
 		err := inst.Install(ctx, Image{Body: pr}, req, progress)
 		pr.CloseWithError(errInstallReturned)
 		return err
@@ -122,6 +129,30 @@ func (s *Service) servePush(w http.ResponseWriter, r *http.Request, _ server.Par
 	}
 	pw.Close()
 	server.WriteActionResult(w, res)
+}
+
+// applyTime returns the apply time of an UpdateParameters part. The schema of
+// SimpleUpdate does not have it, as it is an annotation.
+func applyTime(params []byte) (gen.UpdateServiceApplyTime, error) {
+	var p struct {
+		Time gen.UpdateServiceApplyTime `json:"@Redfish.OperationApplyTime"`
+	}
+	if err := json.Unmarshal(params, &p); err != nil {
+		return "", &server.Error{
+			Status:    http.StatusBadRequest,
+			MessageID: odata.MsgMalformedJSON,
+			Message:   "The UpdateParameters part was not valid JSON.",
+		}
+	}
+	switch p.Time {
+	case "", gen.UpdateServiceApplyTimeImmediate, gen.UpdateServiceApplyTimeOnReset:
+		return p.Time, nil
+	}
+	return "", &server.Error{
+		Status:    http.StatusBadRequest,
+		MessageID: odata.MsgActionParameterNotSupported,
+		Message:   "The value of the parameter @Redfish.OperationApplyTime is not supported; use Immediate or OnReset.",
+	}
 }
 
 var errParamsAfterFile = errors.New("update: UpdateParameters after UpdateFile")

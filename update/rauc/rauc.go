@@ -176,6 +176,8 @@ func (b *Backend) Validate(ctx context.Context, img update.Image, req update.Req
 	switch {
 	case req.Stage:
 		return notSupported("Stage")
+	case req.ApplyTime == gen.UpdateServiceApplyTimeImmediate:
+		return notSupported("@Redfish.OperationApplyTime: Immediate")
 	case len(req.ExcludeTargets) > 0:
 		return notSupported("ExcludeTargets")
 	case img.Username != "":
