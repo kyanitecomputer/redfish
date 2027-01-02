@@ -61,6 +61,11 @@ type Request struct {
 	ForceUpdate bool
 	// Stage requests the image to be staged but not activated.
 	Stage bool
+	// ApplyTime is when the client wants the new image to start, empty if it did
+	// not say: Immediate resets the updated device once the image is installed,
+	// OnReset leaves that to the client. Only a push update has it, with one of
+	// these two. A backend refuses what it cannot do.
+	ApplyTime gen.UpdateServiceApplyTime
 }
 
 // Installer is implemented by backends that can install update images. The
@@ -69,7 +74,8 @@ type Request struct {
 type Installer interface {
 	// Install installs img and reports its progress in percent. It runs in a
 	// task; returning a *server.Error chooses the error a client reads from the
-	// task monitor. Only one Install runs at a time.
+	// task monitor. ctx has the values of the request, such as the principal of
+	// package auth, and outlives it. Only one Install runs at a time.
 	Install(ctx context.Context, img Image, req Request, progress func(percent int)) error
 }
 
@@ -203,7 +209,7 @@ func (s *Service) SimpleUpdateUpdateService(ctx context.Context, params *gen.Upd
 	if !ok {
 		return nil, unsupported("update")
 	}
-	return s.start("Simple Update", func(ctx context.Context, progress func(int)) error {
+	return s.start(ctx, "Simple Update", func(ctx context.Context, progress func(int)) error {
 		return inst.Install(ctx, img, req, progress)
 	})
 }
@@ -263,8 +269,9 @@ func (s *Service) Resume() {
 }
 
 // start runs an update operation as a task, rejecting it while the service is
-// disabled or stopped, or another update is running.
-func (s *Service) start(name string, fn task.Func) (*server.ActionResult, error) {
+// disabled or stopped, or another update is running. fn gets the values of ctx,
+// the context of the request.
+func (s *Service) start(ctx context.Context, name string, fn task.Func) (*server.ActionResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if !s.enabled || s.stopped > 0 || s.busy {
@@ -282,14 +289,31 @@ func (s *Service) start(name string, fn task.Func) (*server.ActionResult, error)
 		}
 	}
 	s.busy = true
-	return s.tasks.Start(name, func(ctx context.Context, progress func(int)) error {
+	return s.tasks.Start(name, func(task context.Context, progress func(int)) error {
 		defer func() {
 			s.mu.Lock()
 			s.busy = false
 			s.mu.Unlock()
 		}()
-		return fn(ctx, progress)
+		return fn(taskContext{task, ctx}, progress)
 	}), nil
+}
+
+// taskContext is the context of a task with the values of the request that
+// started it.
+type taskContext struct {
+	context.Context
+	request context.Context
+}
+
+func (c taskContext) Value(key any) any {
+	if key == (inventoriesKey{}) {
+		return nil // the task has to see the current inventory
+	}
+	if v := c.Context.Value(key); v != nil {
+		return v
+	}
+	return c.request.Value(key)
 }
 
 // PatchUpdateService implements gen.UpdateServiceProvider. Only ServiceEnabled

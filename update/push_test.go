@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -186,5 +187,57 @@ func TestInstallerGoneAfterRegister(t *testing.T) {
 	ct, body := pushBody(t, [2]string{"UpdateFile", "image"})
 	if resp := push(t, srv.URL+MultipartPushURI, ct, body); resp.StatusCode != http.StatusBadRequest {
 		t.Errorf("push: status %d, want 400", resp.StatusCode)
+	}
+}
+
+type requestKey struct{}
+
+// contextInstaller tells the context and the request of an update.
+type contextInstaller struct {
+	*fakeBackend
+	got chan string
+}
+
+func (c contextInstaller) Install(ctx context.Context, img Image, req Request, _ func(int)) error {
+	_, err := io.Copy(io.Discard, img.Body)
+	user, _ := ctx.Value(requestKey{}).(string)
+	_, cached := ctx.Value(inventoriesKey{}).(*inventories)
+	c.got <- fmt.Sprintf("%s %q cached=%t %v", user, req.ApplyTime, cached, ctx.Err())
+	return err
+}
+
+func TestPushApplyTime(t *testing.T) {
+	for _, tt := range []struct {
+		params string
+		status int
+		want   string
+	}{
+		{`{}`, http.StatusAccepted, `admin "" cached=false <nil>`},
+		{`{"@Redfish.OperationApplyTime":"Immediate"}`, http.StatusAccepted, `admin "Immediate" cached=false <nil>`},
+		{`{"@Redfish.OperationApplyTime":"OnReset"}`, http.StatusAccepted, `admin "OnReset" cached=false <nil>`},
+		{`{"@Redfish.OperationApplyTime":"AtMaintenanceWindowStart"}`, http.StatusBadRequest, ""},
+		{`{"@Redfish.OperationApplyTime":1}`, http.StatusBadRequest, ""},
+	} {
+		// A service of its own, as the last update may not have ended.
+		got := make(chan string, 1)
+		mux := http.NewServeMux()
+		New(contextInstaller{newFake(), got}, task.New()).Register(mux)
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, cancel := context.WithCancel(context.WithValue(r.Context(), requestKey{}, "admin"))
+			defer cancel()
+			mux.ServeHTTP(w, r.WithContext(withInventories(ctx)))
+		}))
+		t.Cleanup(srv.Close)
+		ct, body := pushBody(t, [2]string{"UpdateParameters", tt.params}, [2]string{"UpdateFile", "x"})
+		resp := push(t, srv.URL+MultipartPushURI, ct, body)
+		if resp.StatusCode != tt.status {
+			t.Errorf("%s: status %d, want %d", tt.params, resp.StatusCode, tt.status)
+			continue
+		}
+		if tt.want != "" {
+			if g := <-got; g != tt.want {
+				t.Errorf("%s: %s, want %s", tt.params, g, tt.want)
+			}
+		}
 	}
 }

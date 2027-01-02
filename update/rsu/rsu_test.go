@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"src.kyanite.computer/redfish/gen"
 	"src.kyanite.computer/redfish/server"
 	"src.kyanite.computer/redfish/update"
 )
@@ -335,6 +336,7 @@ func TestValidate(t *testing.T) {
 		{"URL", update.Image{URI: "https://fw.example/rsu.raucb"}, update.Request{}, 400},
 		{"option", update.Image{URI: "--help"}, update.Request{}, 400},
 		{"stage", update.Image{URI: "/data/rsu.raucb"}, update.Request{Stage: true}, 400},
+		{"restart at once", update.Image{URI: "/data/rsu.raucb"}, update.Request{ApplyTime: gen.UpdateServiceApplyTimeImmediate}, 400},
 		{"exclude", update.Image{URI: "/data/rsu.raucb"}, update.Request{ExcludeTargets: []string{fw + "p1"}}, 400},
 		{"credentials", update.Image{URI: "/data/rsu.raucb", Username: "u"}, update.Request{}, 400},
 		{"password", update.Image{URI: "/data/rsu.raucb", Password: "p"}, update.Request{}, 400},

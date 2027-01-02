@@ -280,6 +280,8 @@ func (b *Backend) check(ctx context.Context, img update.Image, req update.Reques
 		return nil, errNoInstaller
 	case req.Stage:
 		return nil, notSupported("Stage")
+	case req.ApplyTime == gen.UpdateServiceApplyTimeImmediate:
+		return nil, notSupported("@Redfish.OperationApplyTime: Immediate")
 	case len(req.ExcludeTargets) > 0:
 		return nil, notSupported("ExcludeTargets")
 	case img.Username != "":

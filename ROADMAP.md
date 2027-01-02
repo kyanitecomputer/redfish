@@ -37,7 +37,7 @@ Implementation status of the Redfish service library. Status values: **done**, *
 | `TaskService`, tasks, and task monitors | done | `task` package; bounded retention of finished tasks |
 | Task cancellation (`DELETE` on a task monitor) | later | |
 | `UpdateService.SimpleUpdate` (pull) | done | Image URI handed to the backend |
-| `MultipartHttpPushUri` (push) | done | Streamed to the backend; optional `MaxImageSizeBytes` |
+| `MultipartHttpPushUri` (push) | done | Streamed to the backend; optional `MaxImageSizeBytes`; `@Redfish.OperationApplyTime` `Immediate` and `OnReset` |
 | `UpdateService.Activate`, `SoftwareInventory.Activate` | done | Optional `update.Activator` |
 | Pluggable update backend interface | done | `update.Backend`, `Installer`, `Activator`; core is OS-independent |
 | RAUC backend | done | `update/rauc`, using the `rauc` CLI; tested on an Agilex 7 SoM |

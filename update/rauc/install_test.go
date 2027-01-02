@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"src.kyanite.computer/redfish/gen"
 	"src.kyanite.computer/redfish/server"
 	"src.kyanite.computer/redfish/update"
 )
@@ -77,6 +78,7 @@ func TestInstallValidates(t *testing.T) {
 	}{
 		{update.Image{URI: "--help"}, update.Request{}, "ImageURI"},
 		{update.Image{URI: "https://x/b"}, update.Request{Stage: true}, "Stage"},
+		{update.Image{URI: "https://x/b"}, update.Request{ApplyTime: gen.UpdateServiceApplyTimeImmediate}, "@Redfish.OperationApplyTime: Immediate"},
 		{update.Image{URI: "https://x/b", Password: "p"}, update.Request{}, "Password"},
 	} {
 		err := b.Install(context.Background(), tt.img, tt.req, func(int) {})
